@@ -121,7 +121,7 @@ export function DesLeversPanel() {
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-sm">Variability</CardTitle>
-            <CardDescription>ca (aliran) · ce (proses) · seed RNG</CardDescription>
+            <CardDescription>ca = CV jarak rilis · ce = CV proses · seed RNG</CardDescription>
           </CardHeader>
           <CardContent className="grid grid-cols-3 gap-2">
             <Num label="ca" value={p.ca} min={0} max={2} step={0.05} onChange={(v) => setDesParams({ ca: v })} />
@@ -133,7 +133,7 @@ export function DesLeversPanel() {
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-sm">Inventory</CardTitle>
-            <CardDescription>CONWIP · lead time panel · buffer awal staging</CardDescription>
+            <CardDescription>CONWIP · lead time L · buffer awal = base-stock S</CardDescription>
           </CardHeader>
           <CardContent className="grid grid-cols-3 gap-2">
             <Num label="CONWIP" value={p.conwip} min={1} max={40} step={1} onChange={(v) => setDesParams({ conwip: v })} />

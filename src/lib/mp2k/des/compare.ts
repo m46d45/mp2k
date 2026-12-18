@@ -3,14 +3,8 @@
  * Teaching approximation: system-level, not per-job exact match.
  */
 
-import type { DesMetrics, DesParams } from "./engine";
-import {
-  kingmanVut,
-  inventoryFillRate,
-  zFromServiceLevel,
-  formatNum,
-  formatPct,
-} from "../ops-science";
+import { DES_RELEASE_U, offeredReleaseRate, type DesMetrics, type DesParams } from "./engine";
+import { kingmanVut, fillRateAtBaseStock, formatNum, formatPct } from "../ops-science";
 
 export type CompareRow = {
   id: "little" | "kingman" | "fillrate";
@@ -58,6 +52,15 @@ function teMFor(
 
 /**
  * Build comparison after DES has metrics (best after complete run).
+ *
+ * Definitions (same words as the engine):
+ * - System CT = completion − release. System WIP = queued + running.
+ *   Little checks the accounting identity WIP ≟ TH × CT on that pair.
+ * - Kingman is a single-station steady-state approximation. The empiric side
+ *   is the bottleneck station flow time (resource queue + process), and λ is
+ *   that station's own throughput n_r / T — not the sum of every moda.
+ * - Fill rate counts each panel demand once. Theory is the normal base-stock
+ *   approximation at S = buffer awal, λ = panel demands / T, not a fixed 95% service target.
  */
 export function compareDesToTheory(params: DesParams, des: DesMetrics): DesCompare {
   const th = Math.max(des.th, 1e-9);
@@ -69,27 +72,30 @@ export function compareDesToTheory(params: DesParams, des: DesMetrics): DesCompa
   const wipLittle = th * ctEmp;
   const littleRel =
     wipLittle > 1e-9 ? Math.abs(wipEmp - wipLittle) / wipLittle : 0;
-  const littleOk = littleRel < 0.15;
+  const littleOk = littleRel < 0.02;
 
-  // Kingman on empirical bottleneck resource
+  // Kingman on the bottleneck station only (own λ, own station CT)
   const bot = bottleneckOf(des);
   const { te, m, label } = teMFor(bot, params);
+  const thBot = Math.max(0, des.thByResource?.[bot] ?? 0);
+  const ctBot = des.avgStationCtByResource?.[bot] ?? ctEmp;
   const k = kingmanVut({
     te,
-    th: Math.min(th, (m / te) * 0.98),
+    th: thBot,
     m,
     ca: params.ca,
     ce: params.ce,
   });
   const ctThy = Number.isFinite(k.ct) ? k.ct : te;
 
-  // Inventory / FR for panel far-supply
-  const z = zFromServiceLevel(0.95);
-  const inv = inventoryFillRate({
-    demandRate: th,
+  // Offered panel demand, not completions/T. Stockouts stretch T and would
+  // make a horizon-average λ look artificially gentle.
+  const panelLambda = offeredReleaseRate(params.tePanel, params.mPanel);
+  const inv = fillRateAtBaseStock({
+    demandRate: panelLambda,
     leadTime: params.panelLeadTime,
-    demandCv: Math.max(params.ca, params.ce, 0.2),
-    z,
+    demandCv: Math.max(params.ca, 0.05),
+    baseStock: params.panelBufferInitial,
   });
 
   const rows: CompareRow[] = [
@@ -101,19 +107,19 @@ export function compareDesToTheory(params: DesParams, des: DesMetrics): DesCompa
       theory: formatNum(wipLittle),
       delta: relDelta(wipEmp, wipLittle),
       note: littleOk
-        ? "DES konsisten: WIP ≈ TH × CT (rata-rata). Identitas Little berlaku pada sistem stabil — titik oranye di kurva WIP–TH–CT harus dekat garis teori."
-        : "Selisih ke TH×CT — periksa lama run atau fase awal. Perpanjang Run atau abaikan fase awal agar rata-rata mendekati kondisi stabil.",
+        ? "Identitas akuntansi: WIP (antre + proses) ≈ TH × CT, dengan CT = selesai − rilis. Pada run yang mulai dan selesai kosong, Δ Little harus ≈ 0."
+        : "WIP ≉ TH×CT. CT harus memakai selesai−rilis dan WIP harus menghitung job antre + proses pada horizon yang sama. Perpanjang Run bila simulasi terpotong.",
     },
     {
       id: "kingman",
       law: "Kingman",
-      metric: `CT (bottleneck ${label})`,
-      empiric: formatNum(ctEmp),
+      metric: `CT stasiun (${label})`,
+      empiric: formatNum(ctBot),
       theory: formatNum(ctThy),
-      delta: relDelta(ctEmp, ctThy),
+      delta: relDelta(ctBot, ctThy),
       note: Number.isFinite(k.ct)
-        ? `Prediksi CT resource ${label}: ū=${formatPct(k.u)}, V=${formatNum(k.v)}. CT sistem DES = rata-rata semua job (multi-moda); Kingman fokus bottleneck saja — Δ besar sering wajar, bukan bug.`
-        : "Utilisasi prediksi tidak stabil (ū≈1). Turunkan TH atau naikkan m/te agar ū < 1 sebelum membandingkan.",
+        ? `VUT pada ${label} saja: λ=${formatNum(thBot)} job/hari (pencapaian, bukan jumlah semua moda), ū=${formatPct(k.u)}, V=${formatNum(k.v)}, te=${formatNum(te)}. Empiris = antrian kru + proses. Rilis dijarakkan dengan CV=ca. Sisa Δ: precedence, CONWIP, dan ū rata-rata sepanjang horizon, bukan CT yang memotong antrian.`
+        : "Utilisasi stasiun ≥ 100% pada λ nominal — antrian tunak tidak terdefinisi. Naikkan m atau turunkan te.",
     },
     {
       id: "fillrate",
@@ -122,7 +128,7 @@ export function compareDesToTheory(params: DesParams, des: DesMetrics): DesCompa
       empiric: formatPct(des.fillRate),
       theory: formatPct(inv.fillRate),
       delta: relDelta(des.fillRate, inv.fillRate),
-      note: `Teori base-stock: L=${formatNum(params.panelLeadTime)} hari, buffer awal=${params.panelBufferInitial}, stockout DES=${des.panelStockouts}. FR rendah → longgarkan buffer/L/CONWIP di Simulasi lalu Run ulang.`,
+      note: `Base-stock S=${formatNum(params.panelBufferInitial)}, L=${formatNum(params.panelLeadTime)} hari, λ ditawarkan=${formatNum(panelLambda)}/hari (jam rilis ū=${formatNum(DES_RELEASE_U)}), z=(S−λL)/σ → ${formatNum(inv.zUsed)}. DES: ${des.panelDemands ?? 0} permintaan dihitung sekali, ${des.panelStockouts} stockout. Sisa Δ: L di DES acak (CV=ca/2), gelombang awal belum tunak, dan CONWIP/stockout bisa membuat λ tercapai lebih rendah daripada λ ditawarkan.`,
     },
   ];
 
@@ -142,10 +148,10 @@ export function compareDesToTheory(params: DesParams, des: DesMetrics): DesCompa
     summary = "Jalankan DES (Run all) dulu untuk membandingkan empiris vs teori.";
   } else if (worst.id === "kingman" && worstAbs > 25) {
     summary =
-      "CT sistem vs Kingman bottleneck sering berbeda: DES merata-ratakan kolom, balok, panel, dan tangga; Kingman fokus pada resource tersibuk saja. Variability tinggi dan ū mendekati 1 membesarkan selisih — itu wajar, bukan kesalahan perhitungan.";
+      "CT stasiun bottleneck dan Kingman/VUT sudah dibandingkan pada resource yang sama, tetapi Δ masih ada: rumus Kingman mengasumsikan kedatangan tunak, sedangkan DES melepas job per gelombang setelah precedence dan merata-ratakan ū di seluruh horizon. Itu selisih aproksimasi, bukan CT yang hanya menghitung waktu proses. Naikkan variability untuk melihat CT stasiun memanjang.";
   } else if (worst.id === "fillrate" && worstAbs > 15) {
     summary =
-      "Fill rate empiris vs teori: lead time / buffer / CONWIP di DES mengatur stockout nyata; kurva FR adalah model base-stock ideal (kontinu). Coba naikkan buffer atau longgarkan L di Simulasi, Run ulang, lalu bandingkan lagi.";
+      "Fill rate DES dan teori base-stock memakai S = buffer awal dan λ panel, tetapi demand proyek datang bergelombang dan lead time DES acak. Selisih yang tersisa adalah aproksimasi normal/stasioner, bukan penghitungan stockout berulang. Ketatkan S atau perpanjang L untuk melihat FR turun di kedua sisi.";
   } else if (worst.id === "little" && !littleOk) {
     summary =
       "Little belum rapat (WIP ≉ TH×CT) — perpanjang run atau abaikan fase awal (transient). Setelah stabil, Δ Little biasanya kecil.";

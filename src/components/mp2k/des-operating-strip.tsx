@@ -62,7 +62,7 @@ export function DesOperatingStrip({
       value: formatNum(op.ct),
       unit: "hari",
       explain:
-        "Cycle time rata-rata semua job (kolom + balok + panel + tangga). Little: CT = WIP / TH. Kingman memprediksi hanya CT di resource bottleneck (CT/te = 1 + V·ū/(1−ū)). CT sistem DES sering berbeda dari prediksi Kingman karena merata-ratakan multi-moda M/N/F dan urutan tangga Z6.",
+        "Cycle time sistem = rata-rata (selesai − rilis) semua job: antrian kru + proses. Waktu tunggu stok panel tidak masuk CT. Little: WIP = TH × CT pada pasangan ini. Kingman memprediksi CT stasiun tersibuk saja, bukan rata-rata seluruh moda.",
     },
     {
       key: "wip",
@@ -70,7 +70,7 @@ export function DesOperatingStrip({
       value: formatNum(op.wip),
       unit: "job",
       explain:
-        "Work-in-process rata-rata = integral WIP(t) dt / T (job yang sudah dirilis tapi belum selesai). Little menguji konsistensi: pada sistem stabil WIP ≈ TH × CT. Titik (WIP, TH) dan (WIP, CT) dipetakan ke kurva WIP–TH–CT. CONWIP membatasi WIP maksimum; jika CONWIP ketat, TH turun sebelum utilisasi saturasi.",
+        "Work-in-process rata-rata = integral job yang sudah dirilis dan belum selesai (antre + proses) dibagi T. Pada run yang mulai dan selesai kosong, WIP = TH × CT hampir persis. CONWIP membatasi jumlah job di dalam garis; kartu tidak dipakai untuk job yang masih menunggu stok.",
     },
     {
       key: "fr",
@@ -78,7 +78,7 @@ export function DesOperatingStrip({
       value: formatPct(op.fillRate),
       unit: "panel",
       explain:
-        "Fill rate panel = 1 − (jumlah stockout / percobaan ambil stok). Tuas Inventory: buffer awal, lead time L panel far-supply, dan CONWIP. Di kurva FR vs inventory, titik oranye = FR empiris DES; titik hitam = prediksi base-stock ideal. FR rendah = buffer/L/CONWIP belum cukup untuk variability demand.",
+        "Fill rate panel = 1 − (stockout / permintaan), tiap panel sekali, saat stok diminta. Buffer awal adalah base-stock S (on-hand awal). Teori memakai λ yang ditawarkan jam rilis, bukan throughput seluruh proyek. Sisa selisih berasal dari lead time acak dan kampanye proyek yang belum tunak.",
     },
     {
       key: "util",
@@ -86,7 +86,7 @@ export function DesOperatingStrip({
       value: formatPct(op.utilBot),
       unit: `bot. ${BOT_LABEL[op.bottleneck]}`,
       explain:
-        "Utilisasi resource tersibuk (bottleneck empiris dari DES). Kingman: CT/te naik tajam saat ū → 1, diperparah V = (ca² + ce²)/2. Marker oranye di kurva multi-V = (ū_bot, CT_sistem/te_bot). Bandingkan dengan titik hitam (parameter Analitik) untuk melihat seberapa dekat empiris ke prediksi VUT.",
+        "Utilisasi resource tersibuk. Kingman: CT/te naik tajam saat ū → 1, diperparah V = (ca² + ce²)/2. Marker oranye = (ū bottleneck, CT stasiun bottleneck / te). Itu bukan CT rata-rata seluruh sistem dibagi te bottleneck.",
     },
   ];
 
@@ -152,8 +152,8 @@ export function DesOperatingStrip({
               <strong className="text-fg">Kingman / VUT</strong> memakai ū bottleneck dan V = (ca² +
               ce²)/2 untuk memprediksi CT antrian di resource tersibuk:{" "}
               <span className="font-mono">CT/te ≈ 1 + V·ū/(1−ū)</span>. Marker oranye = (ū_bot,
-              CT_sistem/te_bot) dari DES. Titik hitam = parameter yang Anda set di Analitik. CT
-              sistem ≠ CT bottleneck murni karena DES merata-ratakan semua moda.
+              CT stasiun bottleneck / te) dari DES, bukan CT rata-rata seluruh sistem. Titik hitam =
+              parameter yang Anda set di Analitik.
             </li>
             <li>
               <strong className="text-fg">Inventory / Fill rate</strong> membandingkan FR empiris

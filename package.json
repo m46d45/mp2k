@@ -1,5 +1,6 @@
 {
   "name": "mp2k",
+  "license": "MIT",
   "private": true,
   "sideEffects": false,
   "type": "module",
@@ -15,7 +16,8 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "format": "prettier --write .",
-    "verify:des": "node scripts/verify-des-presets.mjs"
+    "verify:des": "node scripts/verify-des-presets.mjs",
+    "test": "node scripts/test-des-metrics.mjs"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.5.3",

@@ -439,7 +439,7 @@ export function ManualPanel({ onBack, backLabel = "Kembali" }: { onBack: () => v
               <p>Kingman: CT/te ≈ 1 + V · ū / (1 − ū)</p>
               <p>CT vs WIP (best): CT = T0 jika WIP ≤ W0; CT = WIP/rb jika WIP di atas W0</p>
               <p>W0 = rb × T0 · Wopt ≈ W0 (1 + √V)</p>
-              <p>FR DES ≈ 1 − (stockout / percobaan ambil stok)</p>
+              <p>FR DES = 1 − (stockout / permintaan panel), sekali per panel</p>
             </div>
           </CardContent>
         </Card>

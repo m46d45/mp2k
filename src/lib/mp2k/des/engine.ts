@@ -22,6 +22,20 @@ import {
 } from "../model";
 import { mulberry32, sampleProcessTime, sampleInterarrival } from "./rng";
 
+/**
+ * Offered load of the release clock, before CONWIP bites.
+ * Mean gap between releases to one resource = (te / m) / RELEASE_U.
+ * A simultaneous batch on a single server has a mean flow time that does not
+ * depend on ce; spacing arrivals with CV = ca is what lets Kingman's V move CT.
+ */
+export const DES_RELEASE_U = 0.85;
+const RELEASE_U = DES_RELEASE_U;
+
+/** Rate at which the release clock offers jobs to a resource, before stockouts or CONWIP. */
+export function offeredReleaseRate(te: number, m: number): number {
+  return (DES_RELEASE_U * Math.max(1, m)) / Math.max(te, 1e-6);
+}
+
 export type ResourceId = "column" | "beam" | "panel" | "stair";
 
 export type DesParams = {
@@ -76,9 +90,27 @@ export type Job = {
   story?: 1 | 2;
   deps: string[]; // job ids
   status: "pending" | "ready" | "running" | "done";
+  /** Release into the line (precedence satisfied and a CONWIP card is free). */
+  arrivalT?: number;
+  /** Eligible to seize the server: release for M/N, stock allocated for panels. */
+  stationT?: number;
   startT?: number;
   endT?: number;
+  /** System flow time: completion − release (queue + stock wait + process). */
   ct?: number;
+  /** Station flow time: completion − stationT (resource queue + process). */
+  stationCt?: number;
+  /** Panel demand has been registered once. */
+  demanded?: boolean;
+  /** Panel on-hand has been allocated to this job. */
+  filled?: boolean;
+  /** A RELEASE event is already on the calendar. */
+  releaseScheduled?: boolean;
+  /** Last release attempt was refused because WIP was at CONWIP. */
+  holdForConwip?: boolean;
+  /** Time the head-of-queue job waited for panel stock while the server was free. */
+  stockWait?: number;
+  stockWaitStart?: number;
 };
 
 export type DesEventType =
@@ -126,8 +158,16 @@ export type DesMetrics = {
   panelOrders: number;
   panelArrivals: number;
   panelStockouts: number;
+  /** Panel installation demands, each job counted once. */
+  panelDemands: number;
   fillRate: number;
   busyTime: Record<ResourceId, number>;
+  /** Mean system flow time by resource (completion − release). */
+  avgCtByResource: Record<ResourceId, number>;
+  /** Mean station flow time by resource (resource queue + process; no stock wait). */
+  avgStationCtByResource: Record<ResourceId, number>;
+  thByResource: Record<ResourceId, number>;
+  completedByResource: Record<ResourceId, number>;
 };
 
 export type VisualPatch = {
@@ -311,24 +351,34 @@ export class DesEngine {
   panelOrders = 0;
   panelArrivals = 0;
   panelStockouts = 0;
+  /** One count per panel job, at the release/demand epoch — not per event poll. */
   panelDemandAttempts = 0;
-  orderedPanels = new Set<string>();
   eventLog: string[] = [];
   lastMessage = "";
   complete = false;
   eventsProcessed = 0;
-  /** integral of WIP over time for avg WIP */
+  /** integral of WIP over time for avg WIP (ready + running) */
   wipArea = 0;
   lastWipT = 0;
   ctSum = 0;
   ctCount = 0;
+  ctSumBy: Record<ResourceId, number> = { column: 0, beam: 0, panel: 0, stair: 0 };
+  ctCountBy: Record<ResourceId, number> = { column: 0, beam: 0, panel: 0, stair: 0 };
+  stationCtSumBy: Record<ResourceId, number> = { column: 0, beam: 0, panel: 0, stair: 0 };
   /** time series for lab charts (Phase 1 logger) */
   trace: DesTracePoint[] = [];
   lastSampleT = -1;
   static readonly TRACE_MAX = 200;
   visual: DesSnapshot["visual"];
-  /** job release stagger for ca */
-  nextReleaseT = 0;
+  /** Next time a release may join this resource's arrival stream. */
+  nextReleaseAt: Record<ResourceId, number> = {
+    column: 0,
+    beam: 0,
+    panel: 0,
+    stair: 0,
+  };
+  /** Dedupe CHECK wakes that retry a panel demand when the release clock is due. */
+  private panelWakeAt = -1;
 
   constructor(params: DesParams = DEFAULT_DES_PARAMS) {
     this.params = { ...params };
@@ -358,8 +408,148 @@ export class DesEngine {
     this.schedule({ t: 0, type: "CHECK", seq: this.seq++ });
   }
 
+  /** Jobs in the line: released and not yet complete (queue + in service). */
   private currentWip(): number {
-    return this.jobs.filter((j) => j.status === "running").length;
+    let n = 0;
+    for (const j of this.jobs) {
+      if (j.status === "ready" || j.status === "running") n++;
+    }
+    return n;
+  }
+
+  private depsDone(job: Job): boolean {
+    for (const d of job.deps) {
+      const pred = this.jobs.find((j) => j.id === d);
+      if (!pred || pred.status !== "done") return false;
+    }
+    return true;
+  }
+
+  /** Continuous-review base-stock: each demand orders one unit to restore IP = S. */
+  private orderPanel(job: Job) {
+    const cvL = Math.max(0, this.params.ca * 0.5);
+    const L = sampleInterarrival(Math.max(this.params.panelLeadTime, 1e-3), cvL, this.rng);
+    this.panelOrders++;
+    this.panelInTransit++;
+    this.schedule({
+      t: this.t + L,
+      type: "PANEL_ARRIVE",
+      panelKey: job.elementKey,
+      seq: this.seq++,
+    });
+  }
+
+  /** Count a panel demand once, when the server is ready to pull a unit. */
+  private demandPanel(job: Job) {
+    if (job.demanded) {
+      if (!job.filled && this.panelBuffer > 0) {
+        this.panelBuffer--;
+        job.filled = true;
+      }
+      return;
+    }
+    job.demanded = true;
+    this.panelDemandAttempts++;
+    this.orderPanel(job);
+    if (this.panelBuffer > 0) {
+      this.panelBuffer--;
+      job.filled = true;
+    } else {
+      this.panelStockouts++;
+      job.filled = false;
+    }
+  }
+
+  /** Mean release gap so the offered load is RELEASE_U before CONWIP. */
+  private releaseGap(resource: ResourceId): number {
+    const te = teFor(resource, this.params);
+    const m = Math.max(1, mFor(resource, this.params));
+    const mean = Math.max(te / m / RELEASE_U, 1e-4);
+    return sampleInterarrival(mean, Math.max(0, this.params.ca), this.rng);
+  }
+
+  /** Oldest ready job on a resource (FCFS). Stockout at the head blocks the server. */
+  private headOfQueue(resource: ResourceId): Job | undefined {
+    let best: Job | undefined;
+    for (const job of this.jobs) {
+      if (job.status !== "ready" || job.resource !== resource) continue;
+      if (!best) {
+        best = job;
+        continue;
+      }
+      const ta = job.arrivalT ?? 0;
+      const tb = best.arrivalT ?? 0;
+      if (ta < tb || (ta === tb && job.id < best.id)) best = job;
+    }
+    return best;
+  }
+
+  private armPanelWake(t: number) {
+    if (!(t > this.t + 1e-8)) return;
+    if (Math.abs(this.panelWakeAt - t) < 1e-6) return;
+    this.panelWakeAt = t;
+    this.schedule({ t, type: "CHECK", seq: this.seq++ });
+  }
+
+  private scheduleEligibleReleases() {
+    const cap = Math.max(1, this.params.conwip);
+    // One panel may wait on stock outside the line; later panels do not jump it.
+    // The next panel is not even demanded until the release clock is due, so a
+    // replenishment can rebuild on-hand instead of being swallowed in the same instant.
+    let panelStockBlocked = false;
+    for (const job of this.jobs) {
+      if (job.status !== "pending" || job.releaseScheduled) continue;
+      if (job.holdForConwip && this.currentWip() >= cap) continue;
+      if (!this.depsDone(job)) continue;
+
+      if (job.kind === "panel" && !job.filled) {
+        if (panelStockBlocked) continue;
+        const clockDue =
+          this.panelDemandAttempts === 0 || this.t + 1e-8 >= this.nextReleaseAt.panel;
+        if (!clockDue) {
+          this.armPanelWake(this.nextReleaseAt.panel);
+          panelStockBlocked = true;
+          continue;
+        }
+        // Demand once, while the job is still outside WIP. A miss does not
+        // start its cycle-time clock and does not consume a CONWIP card.
+        this.demandPanel(job);
+        if (!job.filled) {
+          panelStockBlocked = true;
+          continue;
+        }
+      }
+
+      job.holdForConwip = false;
+      job.releaseScheduled = true;
+      const tRel = Math.max(this.t, this.nextReleaseAt[job.resource]);
+      this.nextReleaseAt[job.resource] = tRel + this.releaseGap(job.resource);
+      this.schedule({
+        t: tRel,
+        type: "RELEASE",
+        jobId: job.id,
+        seq: this.seq++,
+      });
+    }
+  }
+
+  private releaseJob(job: Job) {
+    if (job.status !== "pending") return;
+    if (!this.depsDone(job)) {
+      job.releaseScheduled = false;
+      return;
+    }
+    const cap = Math.max(1, this.params.conwip);
+    if (this.currentWip() >= cap) {
+      job.releaseScheduled = false;
+      job.holdForConwip = true;
+      return;
+    }
+    job.holdForConwip = false;
+    job.status = "ready";
+    job.arrivalT = this.t;
+    job.stationT = this.t;
+    job.stockWait = 0;
   }
 
   private markWip(t: number) {
@@ -415,61 +605,30 @@ export class DesEngine {
   }
 
   private tryStartJobs() {
-    // CONWIP + resource first; only then take panel stock (avoids stolen-buffer deadlock)
-    for (const job of this.jobs) {
-      if (job.status !== "pending" && job.status !== "ready") continue;
-      const depsOk = job.deps.every(
-        (d) => this.jobs.find((j) => j.id === d)?.status === "done",
-      );
-      if (!depsOk) continue;
-      job.status = "ready";
+    this.scheduleEligibleReleases();
+    const resources: ResourceId[] = ["column", "beam", "panel", "stair"];
+    for (const resource of resources) {
+      const m = mFor(resource, this.params);
+      while (this.busy[resource] < m) {
+        const job = this.headOfQueue(resource);
+        if (!job) break;
+        // Panels enter the line only after stock is allocated, so a miss here
+        // is a logic error we refuse to paper over by skipping the queue.
+        if (job.kind === "panel" && !job.filled) break;
 
-      const wip = this.jobs.filter((j) => j.status === "running").length;
-      if (wip >= this.params.conwip) continue;
-
-      const m = mFor(job.resource, this.params);
-      if (this.busy[job.resource] >= m) continue;
-
-      if (job.kind === "panel") {
-        if (this.panelBuffer <= 0 && this.panelInTransit === 0) {
-          this.orderedPanels.delete(job.elementKey);
-        }
-        if (this.panelBuffer <= 0) {
-          this.panelDemandAttempts++;
-          this.panelStockouts++;
-          if (!this.orderedPanels.has(job.elementKey)) {
-            this.orderedPanels.add(job.elementKey);
-            const L = sampleInterarrival(
-              this.params.panelLeadTime,
-              this.params.ca * 0.5,
-              this.rng,
-            );
-            this.panelOrders++;
-            this.panelInTransit++;
-            this.schedule({
-              t: this.t + L,
-              type: "PANEL_ARRIVE",
-              panelKey: job.elementKey,
-              seq: this.seq++,
-            });
-          }
-          continue;
-        }
-        this.panelDemandAttempts++;
-        this.panelBuffer--;
+        this.busy[resource]++;
+        job.status = "running";
+        job.startT = this.t;
+        if (job.stationT === undefined) job.stationT = this.t;
+        const pt = sampleProcessTime(job.te, this.params.ce, this.rng);
+        job.endT = this.t + pt;
+        this.schedule({
+          t: job.endT,
+          type: "END",
+          jobId: job.id,
+          seq: this.seq++,
+        });
       }
-
-      this.busy[job.resource]++;
-      job.status = "running";
-      job.startT = this.t;
-      const pt = sampleProcessTime(job.te, this.params.ce, this.rng);
-      job.endT = this.t + pt;
-      this.schedule({
-        t: job.endT,
-        type: "END",
-        jobId: job.id,
-        seq: this.seq++,
-      });
     }
   }
 
@@ -489,7 +648,10 @@ export class DesEngine {
     this.markWip(ev.t);
     this.sampleTrace(ev.t);
 
-    if (ev.type === "PANEL_ARRIVE") {
+    if (ev.type === "RELEASE" && ev.jobId) {
+      const job = this.jobs.find((j) => j.id === ev.jobId);
+      if (job) this.releaseJob(job);
+    } else if (ev.type === "PANEL_ARRIVE") {
       this.panelArrivals++;
       this.panelInTransit = Math.max(0, this.panelInTransit - 1);
       this.panelBuffer++;
@@ -498,9 +660,23 @@ export class DesEngine {
       const job = this.jobs.find((j) => j.id === ev.jobId);
       if (job && job.status === "running") {
         job.status = "done";
-        job.ct = (job.endT ?? this.t) - (job.startT ?? 0);
+        const end = job.endT ?? this.t;
+        const arrival = job.arrivalT ?? job.startT ?? end;
+        if (job.stockWaitStart !== undefined) {
+          job.stockWait = (job.stockWait ?? 0) + Math.max(0, end - job.stockWaitStart);
+          job.stockWaitStart = undefined;
+        }
+        // Stock wait is outside the line (job stays pending until filled), so
+        // system flow time and station flow time are the same quantity:
+        // completion − release = resource queue + process.
+        job.ct = Math.max(0, end - arrival);
+        const proc = Math.max(0, end - (job.startT ?? end));
+        job.stationCt = Math.max(proc, job.ct);
         this.ctSum += job.ct;
         this.ctCount++;
+        this.ctSumBy[job.resource] += job.ct;
+        this.ctCountBy[job.resource]++;
+        this.stationCtSumBy[job.resource] += job.stationCt;
         this.busy[job.resource] = Math.max(0, this.busy[job.resource] - 1);
         this.pushLog(`END ${job.kind} t=${this.t.toFixed(2)}`);
         // visual updates
@@ -542,12 +718,43 @@ export class DesEngine {
   }
 
   metrics(): DesMetrics {
-    const completed = this.jobs.filter((j) => j.status === "done").length;
+    const completedBy: Record<ResourceId, number> = {
+      column: 0,
+      beam: 0,
+      panel: 0,
+      stair: 0,
+    };
+    let completed = 0;
+    for (const j of this.jobs) {
+      if (j.status === "done") {
+        completed++;
+        completedBy[j.resource]++;
+      }
+    }
     const T = Math.max(this.t, 1e-6);
     const avgWip = this.wipArea / T;
     const util = (r: ResourceId) => {
       const m = mFor(r, this.params);
       return m > 0 ? Math.min(1, this.busyTime[r] / (T * m)) : 0;
+    };
+    const mean = (sum: number, n: number) => (n > 0 ? sum / n : 0);
+    const avgCtByResource: Record<ResourceId, number> = {
+      column: mean(this.ctSumBy.column, this.ctCountBy.column),
+      beam: mean(this.ctSumBy.beam, this.ctCountBy.beam),
+      panel: mean(this.ctSumBy.panel, this.ctCountBy.panel),
+      stair: mean(this.ctSumBy.stair, this.ctCountBy.stair),
+    };
+    const avgStationCtByResource: Record<ResourceId, number> = {
+      column: mean(this.stationCtSumBy.column, this.ctCountBy.column),
+      beam: mean(this.stationCtSumBy.beam, this.ctCountBy.beam),
+      panel: mean(this.stationCtSumBy.panel, this.ctCountBy.panel),
+      stair: mean(this.stationCtSumBy.stair, this.ctCountBy.stair),
+    };
+    const thByResource: Record<ResourceId, number> = {
+      column: completedBy.column / T,
+      beam: completedBy.beam / T,
+      panel: completedBy.panel / T,
+      stair: completedBy.stair / T,
     };
     const fillRate =
       this.panelDemandAttempts > 0
@@ -559,7 +766,7 @@ export class DesEngine {
       eventsProcessed: this.eventsProcessed,
       completed,
       totalJobs: this.jobs.length,
-      wip: this.jobs.filter((j) => j.status === "running").length,
+      wip: this.currentWip(),
       avgWip,
       th: completed / T,
       avgCt: this.ctCount > 0 ? this.ctSum / this.ctCount : 0,
@@ -570,8 +777,13 @@ export class DesEngine {
       panelOrders: this.panelOrders,
       panelArrivals: this.panelArrivals,
       panelStockouts: this.panelStockouts,
+      panelDemands: this.panelDemandAttempts,
       fillRate,
       busyTime: { ...this.busyTime },
+      avgCtByResource,
+      avgStationCtByResource,
+      thByResource,
+      completedByResource: completedBy,
     };
   }
 
@@ -586,7 +798,7 @@ export class DesEngine {
       metrics: this.metrics(),
       panelBuffer: this.panelBuffer,
       panelInTransit: this.panelInTransit,
-      wip: this.jobs.filter((j) => j.status === "running").length,
+      wip: this.currentWip(),
       trace: this.trace.map((p) => ({ ...p })),
       visual: {
         columns: { ...this.visual.columns },

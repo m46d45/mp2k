@@ -151,9 +151,10 @@ export function MetricsPanel() {
             <div className="mt-3 space-y-1.5 text-[11px] text-faint leading-relaxed">
               <p>
                 <strong className="text-muted">Cara membaca Δ:</strong> selisih relatif empiris vs
-                prediksi. Δ kecil pada Little = sistem relatif stabil (WIP ≈ TH×CT). Δ besar pada
-                Kingman sering wajar karena CT sistem multi-moda ≠ CT bottleneck murni. Δ pada FR
-                menunjuk ke buffer/L/CONWIP.
+                prediksi. Little harus ≈ 0: WIP (antre + proses) dan CT (selesai − rilis) memakai
+                definisi yang sama. Kingman membandingkan CT stasiun tersibuk dengan VUT pada λ
+                stasiun itu. FR membandingkan stockout sekali-per-panel dengan base-stock S = buffer
+                awal. Sisa Δ adalah aproksimasi tunak, bukan metrik yang memotong antrian.
               </p>
               <p>
                 Detail kurva, marker oranye, dan asumsi ada di langkah{" "}

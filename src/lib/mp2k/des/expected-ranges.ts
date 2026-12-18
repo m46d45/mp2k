@@ -1,7 +1,9 @@
 /**
  * Expected DES metric ranges for classroom answer keys + regression checks.
- * Measured with seed from each preset (default seed 42), Run maxEvents=8000.
- * Tolerances are wide enough for teaching discussion, tight enough to catch engine breaks.
+ * Measured with seed 42, Run maxEvents=8000, after the flow-time / base-stock fix
+ * (docs/spesifikasi-metrik-des-v1-2026-12-18.md).
+ * Bands sit about ±12% around that deterministic point — wide enough for discussion,
+ * tight enough that a return to process-time-only CT or polled fill rate fails.
  */
 
 import { DesEngine, type DesMetrics, type DesParams } from "./engine";
@@ -17,55 +19,55 @@ export type MetricRange = {
   note: string;
 };
 
-/** Seed-42 snapshot ranges (approx ±12–20% around measured point). */
+/** Seed-42 snapshot ranges (about ±12% around the measured point). */
 export const PRESET_EXPECTED: Record<DesPresetId, MetricRange> = {
   dasar: {
-    th: [5.5, 8.5],
-    ct: [0.28, 0.48],
-    wip: [1.8, 3.5],
-    fr: [0.05, 0.2],
-    T: [14, 22],
-    note: "Acuan seimbang. FR panel sering rendah (stockout) — kesempatan diskusi Inventory.",
+    th: [3.2, 4.2],
+    ct: [0.38, 0.52],
+    wip: [1.35, 2.0],
+    fr: [0.3, 0.44],
+    T: [29, 38],
+    note: "Acuan. CT = antrian kru + proses. Little Δ ≈ 0. Kingman stasiun panel dekat (± beberapa persen). FR base-stock sekitar 30–40%.",
   },
   var_tinggi: {
-    th: [6.5, 9.5],
-    ct: [0.28, 0.5],
-    wip: [2.2, 4.0],
-    fr: [0.08, 0.25],
-    T: [12, 20],
-    note: "ce/ca tinggi → utilisasi panel naik; Δ Kingman sering membesar (wajar).",
+    th: [3.1, 4.1],
+    ct: [0.6, 0.85],
+    wip: [2.15, 3.05],
+    fr: [0.4, 0.58],
+    T: [29, 40],
+    note: "ca/ce naik → komponen antrian CT membengkak (bukan linier). CT sistem jelas di atas Dasar. Δ Kingman stasiun tetap orde 10%.",
   },
   inv_ketat: {
-    th: [4.2, 7.0],
-    ct: [0.28, 0.5],
-    wip: [1.4, 3.0],
-    fr: [0.1, 0.35],
-    T: [17, 28],
-    note: "CONWIP=5 + buffer rendah → T naik, TH turun relatif Dasar.",
+    th: [0.8, 1.25],
+    ct: [0.4, 0.58],
+    wip: [0.35, 0.65],
+    fr: [0, 0.08],
+    T: [100, 150],
+    note: "S=1 dan L=5: hampir setiap panel stockout, T memanjang, TH jatuh. FR teori juga rendah; sisa Δ relatif besar karena proyek tidak mencapai keadaan tunak.",
   },
   cap_longgar: {
-    th: [12, 20],
-    ct: [0.18, 0.35],
-    wip: [3.0, 5.5],
-    fr: [0.01, 0.1],
-    T: [5, 11],
-    note: "m naik / te turun → T jauh lebih pendek, TH naik kuat.",
+    th: [3.55, 4.7],
+    ct: [0.22, 0.32],
+    wip: [0.9, 1.35],
+    fr: [0.12, 0.24],
+    T: [25, 35],
+    note: "m naik / te turun → CT sistem turun vs Dasar, antrian kru hampir hilang. λ panel ditawarkan naik sehingga FR base-stock turun.",
   },
   wip_bebas: {
-    th: [5.5, 8.5],
-    ct: [0.28, 0.48],
-    wip: [1.8, 3.5],
-    fr: [0.05, 0.2],
-    T: [14, 22],
-    note: "CONWIP=40 ≫ WIP aktual — plafon Control praktis off; angka mirip Dasar.",
+    th: [3.2, 4.2],
+    ct: [0.38, 0.52],
+    wip: [1.35, 2.0],
+    fr: [0.3, 0.44],
+    T: [29, 38],
+    note: "CONWIP=40 di atas WIP alami (seed 42 sama dengan Dasar). Plafon Control tidak mengikat.",
   },
   conwip_ketat: {
-    th: [4.5, 7.2],
-    ct: [0.28, 0.5],
-    wip: [1.4, 3.0],
-    fr: [0.2, 0.55],
-    T: [16, 28],
-    note: "CONWIP=4 menekan pelepasan job → T naik, TH turun vs WIP bebas.",
+    th: [2.7, 3.65],
+    ct: [0.33, 0.47],
+    wip: [1.05, 1.55],
+    fr: [0.33, 0.5],
+    T: [33, 45],
+    note: "CONWIP=4 mengikat: jejak WIP ≤ 4, TH turun vs Dasar, CT mendekat ke waktu proses (sistem lapar).",
   },
 };
 

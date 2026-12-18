@@ -32,7 +32,7 @@ Preset id: `dasar` · `var_tinggi` · `inv_ketat` · `cap_longgar` · `wip_bebas
 2. **10′** — Pengenalan: Little + Kingman (satu skenario if–then masing-masing).
 3. **15′** — Simulasi: preset **Dasar** lalu **Variability tinggi**; catat TH/CT/WIP/FR.
 4. **10′** — Analitik (otomatis terisi); bahas Δ Kingman.
-5. **5′** — Kunci: “Δ besar sering wajar — multi-moda ≠ bottleneck murni.”
+5. **5′** — Kunci: “Little harus rapat. Kingman dibandingkan di stasiun tersibuk. Sisa Δ FR adalah aproksimasi tunak.”
 
 ### 90 menit (latihan penuh)
 
@@ -50,22 +50,22 @@ Preset id: `dasar` · `var_tinggi` · `inv_ketat` · `cap_longgar` · `wip_bebas
 
 ## 3. Kunci rentang (seed 42, Run all)
 
-Angka di bawah adalah **rentang tipikal** (bukan jawaban tunggal). Engine diuji lewat `npm run verify:des`.
+Angka di bawah adalah **rentang seed 42** setelah definisi CT/WIP/FR dikoreksi (lihat `docs/spesifikasi-metrik-des-v1-2026-12-18.md`). Engine diuji lewat `npm run verify:des` dan `npm test`.
 
 | Preset | TH (job/hari) | CT (hari) | WIP | FR | T (hari) | Catatan fasilitasi |
 |--------|---------------|-----------|-----|-----|----------|--------------------|
-| **Dasar** | 5.5–8.5 | 0.28–0.48 | 1.8–3.5 | 5–20% | 14–22 | FR panel sering rendah → diskusi Inventory |
-| **Variability tinggi** | 6.5–9.5 | 0.28–0.50 | 2.2–4.0 | 8–25% | 12–20 | ū panel naik; Δ Kingman membesar |
-| **Inventory ketat** | 4.2–7.0 | 0.28–0.50 | 1.4–3.0 | 10–35% | 17–28 | T naik, TH turun vs Dasar |
-| **Capacity longgar** | 12–20 | 0.18–0.35 | 3.0–5.5 | 1–10% | 5–11 | T jauh lebih pendek |
-| **WIP bebas** | ≈ Dasar | ≈ Dasar | ≈ Dasar | ≈ Dasar | ≈ Dasar | CONWIP=40 tidak mengikat; mirip Dasar |
-| **CONWIP ketat** | 4.5–7.2 | 0.28–0.50 | 1.4–3.0 | 20–55% | 16–28 | TH turun vs WIP bebas; jejak WIP cenderung menempel plafon |
+| **Dasar** | 3.2–4.2 | 0.38–0.52 | 1.35–2.0 | 30–44% | 29–38 | Little Δ ≈ 0. Kingman panel ≈ +2%. FR ≈ 36% vs teori ≈ 39% |
+| **Variability tinggi** | 3.1–4.1 | 0.60–0.85 | 2.15–3.05 | 40–58% | 29–40 | CT sistem naik jelas vs Dasar; antrian membesar mengikuti V |
+| **Inventory ketat** | 0.8–1.25 | 0.40–0.58 | 0.35–0.65 | 0–8% | 100–150 | S=1, L=5 → stockout hampir semua panel, T panjang |
+| **Capacity longgar** | 3.55–4.7 | 0.22–0.32 | 0.9–1.35 | 12–24% | 25–35 | CT turun vs Dasar |
+| **WIP bebas** | ≈ Dasar | ≈ Dasar | ≈ Dasar | ≈ Dasar | ≈ Dasar | CONWIP=40 tidak mengikat (WIP alami di bawah 12) |
+| **CONWIP ketat** | 2.7–3.65 | 0.33–0.47 | 1.05–1.55 | 33–50% | 33–45 | Jejak WIP ≤ 4; TH turun; CT mendekat ke waktu proses |
 
 **Yang sering “salah paham”**
 
-1. **WIP bebas ≈ Dasar** — karena CONWIP default (12) sudah di atas WIP aktual (~2–3). Control baru terasa di CONWIP ketat (=4).
-2. **Δ Kingman besar** — CT sistem DES merata-ratakan M/N/F/tangga; Kingman fokus resource bottleneck. Itu **wajar**.
-3. **FR rendah di Dasar** — kesempatan mengajar buffer / L / CONWIP, bukan bug.
+1. **WIP bebas ≈ Dasar** — pada seed 42 WIP alami di bawah CONWIP 12, jadi 40 dan 12 sama. Control baru mengikat di CONWIP ketat (=4).
+2. **Kingman ≠ CT sistem** — baris Kingman adalah CT stasiun tersibuk vs VUT pada λ stasiun itu. Δ kini orde beberapa persen sampai belasan persen, bukan puluhan persen dari definisi yang salah.
+3. **FR Dasar bukan 8%** — tiap panel dihitung sekali terhadap base-stock S. Dasar ≈ 36% (teori ≈ 39%). FR jatuh di Inventory ketat.
 4. **Strategi Tradisional/Hibrid/Industri** di Kasus = indeks konseptual 1–5; **tidak** mengubah DES.
 
 ---

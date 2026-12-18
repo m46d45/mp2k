@@ -167,6 +167,54 @@ function erf(x: number): number {
   return sign * y;
 }
 
+/**
+ * Type-2 fill rate for a continuous-review base-stock level S (order-up-to),
+ * normal lead-time demand. Same loss function as inventoryFillRate, but z is
+ * implied by S rather than chosen from a target cycle service:
+ *   θ = λL,  σ = λ·cv·√L,  z = (S − θ) / σ,  FR ≈ 1 − σ·G(z) / θ.
+ * Deterministic demand (σ→0): FR = 1 when S ≥ θ, else S/θ.
+ */
+export function fillRateAtBaseStock(params: {
+  demandRate: number;
+  leadTime: number;
+  demandCv: number;
+  baseStock: number;
+}): ReturnType<typeof inventoryFillRate> & { zUsed: number } {
+  const d = Math.max(params.demandRate, 0);
+  const L = Math.max(params.leadTime, 1e-9);
+  const cv = Math.max(params.demandCv, 0);
+  const S = Math.max(params.baseStock, 0);
+  const ddlt = d * L;
+  const sigma = d * cv * Math.sqrt(L);
+
+  if (d <= 1e-12) {
+    const idle = inventoryFillRate({ demandRate: 0, leadTime: L, demandCv: cv, z: 0 });
+    return { ...idle, fillRate: 1, baseStock: S, zUsed: 0, note: "Tidak ada demand panel" };
+  }
+
+  if (sigma < 1e-9) {
+    const fr = ddlt <= 1e-9 ? 1 : Math.max(0, Math.min(1, S >= ddlt - 1e-9 ? 1 : S / ddlt));
+    const z = S >= ddlt ? 4 : -4;
+    const det = inventoryFillRate({ demandRate: d, leadTime: L, demandCv: cv, z });
+    return {
+      ...det,
+      fillRate: fr,
+      baseStock: S,
+      zUsed: z,
+      note: "Demand deterministik: FR = 1 jika S ≥ λL, else S/λL",
+    };
+  }
+
+  const z = Math.max(-8, Math.min(8, (S - ddlt) / sigma));
+  const approx = inventoryFillRate({ demandRate: d, leadTime: L, demandCv: cv, z });
+  return {
+    ...approx,
+    baseStock: S,
+    zUsed: z,
+    note: "FR ≈ 1 − σ·G(z)/λL dengan z = (S − λL)/σ",
+  };
+}
+
 export function zFromServiceLevel(sl: number): number {
   const target = Math.min(0.999, Math.max(0.5, sl));
   let lo = 0;

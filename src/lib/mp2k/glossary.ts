@@ -17,13 +17,13 @@ export const GLOSSARY: GlossaryEntry[] = [
   {
     term: "CT",
     unit: "hari",
-    def: "Cycle time — waktu dari mulai hingga selesai satu job (rata-rata).",
+    def: "Cycle time — waktu job di dalam garis: selesai − saat rilis (antrian kru + proses). Waktu tunggu stok panel dihitung di luar garis.",
     group: "metrik",
   },
   {
     term: "WIP",
     unit: "job",
-    def: "Work-in-process — pekerjaan yang sedang mengalir di sistem.",
+    def: "Work-in-process — job yang sudah dirilis dan belum selesai (antre + sedang diproses). Dibatasi CONWIP.",
     group: "metrik",
   },
   {
@@ -35,7 +35,7 @@ export const GLOSSARY: GlossaryEntry[] = [
   {
     term: "FR",
     unit: "%",
-    def: "Fill rate — proporsi permintaan panel yang dipenuhi dari stok (tanpa stockout).",
+    def: "Fill rate — fraksi permintaan panel yang langsung terpenuhi dari on-hand. Tiap panel dihitung sekali, pada saat diminta.",
     group: "metrik",
   },
   {

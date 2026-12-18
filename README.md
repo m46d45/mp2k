@@ -87,9 +87,9 @@ Modul teori interaktif (satu sistem demo: T0=4, rb=2, W0=8, V=0,5, Wopt≈14):
 
 **Cara membaca Δ**
 
-- **Little:** Δ kecil → sistem relatif stabil (`WIP ≈ TH × CT`). Δ besar → perpanjang run / abaikan fase transient awal.
-- **Kingman:** Δ besar sering **wajar** — DES merata-ratakan semua moda; Kingman fokus resource bottleneck saja.
-- **FR:** Δ mengarah ke buffer, lead time L, atau CONWIP; coba longgarkan di Simulasi lalu Run ulang.
+- **Little:** Δ ≈ 0 pada run yang selesai. CT = selesai − rilis (antrian kru + proses); WIP = job di dalam garis (antre + proses).
+- **Kingman:** baris ini adalah CT stasiun tersibuk vs VUT pada λ stasiun itu, bukan CT rata-rata seluruh moda vs throughput sistem. Sisa Δ kecil berasal dari precedence dan ū sepanjang horizon.
+- **FR:** tiap permintaan panel dihitung sekali. Teori = base-stock pada S = buffer awal dan λ jam rilis. Sisa Δ (terutama saat S sangat kecil atau ca besar) adalah aproksimasi normal pada kampanye yang belum tunak.
 
 ### Langkah 3 — Analitik
 
@@ -132,7 +132,7 @@ Tombol **Statistik** menampilkan jumlah pengunjung unik, kunjungan, dan simulasi
 **Little:** $\mathrm{WIP} = \mathrm{TH} \times \mathrm{CT}$ (sistem stabil).  
 **Kingman:** $\mathrm{CT}/t_e \approx 1 + V \cdot \bar{u}/(1-\bar{u})$.  
 **CT vs WIP (best):** CT = T0 jika WIP ≤ W0; CT = WIP/rb jika WIP > W0.  
-**FR:** mendekati $1 -$ (stockout / percobaan ambil stok) di DES; teori = model base-stock.
+**FR:** $1 -$ (stockout / permintaan panel), sekali per panel. Teori = base-stock pada S dan λ yang ditawarkan jam rilis.
 
 ---
 

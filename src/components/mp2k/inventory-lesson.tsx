@@ -4,6 +4,7 @@ import {
   INV_SCENARIOS,
   INV_BASE,
   formatNum,
+  formatAxisTick,
   invCurve,
   invPoint,
   invFixedStockPoint,
@@ -133,6 +134,7 @@ export function InventoryLesson({
               type="number"
               domain={[0, 100]}
               ticks={[0, 20, 40, 60, 80, 100]}
+              tickFormatter={(v) => formatAxisTick(Number(v))}
               tick={{ fill: MUTED, fontSize: 11 }}
               label={{ value: "Fill Rate %", position: "insideBottom", offset: -8, fill: MUTED, fontSize: 12 }}
             />
@@ -140,7 +142,8 @@ export function InventoryLesson({
               dataKey="inv"
               type="number"
               domain={[0, INV_Y_MAX]}
-              ticks={[0, 7, 14, 21, 28]}
+              ticks={[0, 5, 10, 15, 20, 25, 30]}
+              tickFormatter={(v) => formatAxisTick(Number(v))}
               tick={{ fill: MUTED, fontSize: 11 }}
               label={{ value: "S", angle: -90, position: "insideLeft", fill: MUTED, fontSize: 11 }}
             />

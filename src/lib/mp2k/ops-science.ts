@@ -338,16 +338,41 @@ export const DEFAULT_OPS: OpParams[] = [
   },
 ];
 
-export function formatNum(n: number, digits = 2): string {
+/** Indonesian grouping (.) and decimal comma (,). Alias kept for chart ticks/tooltips. */
+export function formatNumber(n: number, digits = 2): string {
   if (!Number.isFinite(n)) return "∞";
-  if (Math.abs(n) >= 1000) return n.toFixed(0);
-  if (Math.abs(n) >= 10) return n.toFixed(1);
-  return n.toFixed(digits);
+  const abs = Math.abs(n);
+  const isInt = Math.abs(n - Math.round(n)) < 1e-9;
+  const frac = isInt ? 0 : abs >= 1000 ? 0 : abs >= 10 ? 1 : digits;
+  return n.toLocaleString("id-ID", {
+    minimumFractionDigits: frac,
+    maximumFractionDigits: frac,
+  });
 }
+
+export const formatNum = formatNumber;
 
 export function formatPct(n: number): string {
   if (!Number.isFinite(n)) return "—";
-  return `${(n * 100).toFixed(1)}%`;
+  return `${(n * 100).toLocaleString("id-ID", {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  })}%`;
+}
+
+/** Integer percent ticks: 0%, 25%, 50%, 75%, 100%. */
+export function formatPctInt(n: number): string {
+  if (!Number.isFinite(n)) return "—";
+  return `${Math.round(n * 100).toLocaleString("id-ID")}%`;
+}
+
+/** Axis ticks: integers stay whole; halves keep one decimal comma. */
+export function formatAxisTick(n: number): string {
+  if (!Number.isFinite(n)) return "—";
+  if (Math.abs(n - Math.round(n)) < 1e-9) {
+    return Math.round(n).toLocaleString("id-ID");
+  }
+  return n.toLocaleString("id-ID", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 }
 
 function round3(n: number) {
@@ -372,6 +397,7 @@ export function buildWipThCtChart(params: {
   ca: number;
   ce: number;
   conwip: number;
+  wipMax?: number;
 }) {
   const teBot = Math.max(params.te, 1e-9);
   const m = Math.max(1, Math.round(params.m));
@@ -394,7 +420,7 @@ export function buildWipThCtChart(params: {
   const ctOp = Number.isFinite(kBot.ct) ? kBot.ct + (T0 - teBot) : T0;
   const wipOp = thOp * ctOp;
 
-  const wipMax = Math.max(CONWIP, wipOp, W_min) * 2.2;
+  const wipMax = params.wipMax ?? Math.max(CONWIP, wipOp, W_min) * 2.2;
   const series: WipThCtPoint[] = [];
   const steps = 70;
 
@@ -485,11 +511,12 @@ export function buildKingmanChart(params: {
   ca: number;
   ce: number;
   th: number;
+  yMax?: number;
 }) {
   const { te, m, ca, ce, th } = params;
   const Vop = (ca * ca + ce * ce) / 2;
   const uOp = Math.min(0.99, Math.max(0.001, (th * te) / Math.max(m, 1)));
-  const yMax = KINGMAN_Y_MAX;
+  const yMax = params.yMax ?? KINGMAN_Y_MAX;
 
   // Dense near high util so asymptote looks smooth before cut-off
   const us: number[] = [];
@@ -536,9 +563,7 @@ export function buildKingmanChart(params: {
   }
 
   const kOp = kingmanVut({ te, th, m, ca, ce });
-  let ctRatioOp = Number.isFinite(kOp.ct) ? kOp.ct / te : 1;
-  // Keep operating point inside frame
-  if (!Number.isFinite(ctRatioOp) || ctRatioOp > yMax) ctRatioOp = yMax;
+  const ctRatioOp = Number.isFinite(kOp.ct) ? kOp.ct / te : 1;
 
   return {
     series,
@@ -684,6 +709,7 @@ export function runCalculation(
       ca: op.ca,
       ce: op.ce,
       conwip: op.conwip,
+      wipMax: 90,
     }),
     kingmanChart: buildKingmanChart({
       te: op.te,

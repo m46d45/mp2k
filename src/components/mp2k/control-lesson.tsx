@@ -5,8 +5,10 @@ import {
   CONTROL_DEMO,
   controlChart,
   formatNum,
+  formatAxisTick,
 } from "@/lib/mp2k/intro-lessons";
-import { sampleCurve } from "@/lib/mp2k/chart-style";
+import { CONTROL_AXES, axisTicksRange, sampleCurve } from "@/lib/mp2k/chart-style";
+import { staggeredRefLabel } from "@/components/mp2k/chart-labels";
 import { cn } from "@/lib/utils";
 import { Check } from "lucide-react";
 import {
@@ -221,25 +223,31 @@ export function ControlLesson({ seen, onSee }: { seen: string[]; onSee: (id: str
 
       <div className="h-[300px] w-full sm:h-[340px]">
         <ResponsiveContainer width="100%" height="100%">
-          <ComposedChart data={series} margin={{ top: 12, right: 48, left: 4, bottom: 20 }}>
+          <ComposedChart data={series} margin={{ top: 28, right: 48, left: 4, bottom: 20 }}>
             <CartesianGrid stroke={GRID} strokeDasharray="3 3" />
             <XAxis
               dataKey="wip"
               type="number"
-              domain={[0, Math.ceil(meta.wipMax)]}
+              domain={[0, CONTROL_AXES.wipMax]}
+              ticks={axisTicksRange(0, CONTROL_AXES.wipMax, CONTROL_AXES.wipStep)}
+              tickFormatter={(v) => formatAxisTick(Number(v))}
               tick={{ fill: MUTED, fontSize: 11 }}
               label={{ value: "WIP", position: "insideBottom", offset: -8, fill: MUTED, fontSize: 12 }}
             />
             <YAxis
               yAxisId="th"
-              domain={[0, Math.ceil(meta.TH_max * 1.15 * 10) / 10]}
+              domain={[0, CONTROL_AXES.thMax]}
+              ticks={axisTicksRange(0, CONTROL_AXES.thMax, CONTROL_AXES.thStep)}
+              tickFormatter={(v) => formatNum(v, 1)}
               tick={{ fill: MUTED, fontSize: 11 }}
               label={{ value: "TH", angle: -90, position: "insideLeft", fill: MUTED, fontSize: 11 }}
             />
             <YAxis
               yAxisId="ct"
               orientation="right"
-              domain={[0, "auto"]}
+              domain={[0, CONTROL_AXES.ctMax]}
+              ticks={axisTicksRange(0, CONTROL_AXES.ctMax, CONTROL_AXES.ctStep)}
+              tickFormatter={(v) => formatAxisTick(Number(v))}
               tick={{ fill: MUTED, fontSize: 11 }}
               label={{ value: "CT", angle: 90, position: "insideRight", fill: MUTED, fontSize: 11 }}
             />
@@ -252,9 +260,9 @@ export function ControlLesson({ seen, onSee }: { seen: string[]; onSee: (id: str
             <Line yAxisId="th" type="monotone" dataKey="thVar" name="TH +var" stroke="#2563eb" strokeWidth={2.25} dot={false} isAnimationActive={false} />
             <Line yAxisId="ct" type="monotone" dataKey="ctBest" name="CT best" stroke="#d1d5db" strokeDasharray="4 3" strokeWidth={1.25} dot={false} isAnimationActive={false} />
             <Line yAxisId="ct" type="monotone" dataKey="ctVar" name="CT +var" stroke="#f59e0b" strokeWidth={2} dot={false} isAnimationActive={false} />
-            <ReferenceLine yAxisId="th" x={meta.W_min} stroke="#64748b" strokeDasharray="4 3" label={{ value: "W0", position: "top", fill: MUTED, fontSize: 11 }} />
-            <ReferenceLine yAxisId="th" x={meta.W_opt} stroke="#94a3b8" strokeDasharray="2 2" label={{ value: "Wopt", position: "insideTopLeft", fill: MUTED, fontSize: 10 }} />
-            <ReferenceLine yAxisId="th" x={conwip} stroke={POINT} strokeWidth={1.5} label={{ value: "CONWIP", position: Math.abs(conwip - meta.W_opt) < 0.6 ? "insideBottomRight" : "insideTopRight", fill: POINT, fontSize: 11 }} />
+            <ReferenceLine yAxisId="th" x={meta.W_min} stroke="#64748b" strokeDasharray="4 3" label={staggeredRefLabel("W0", MUTED, 12, "end")} />
+            <ReferenceLine yAxisId="th" x={meta.W_opt} stroke="#94a3b8" strokeDasharray="2 2" label={staggeredRefLabel("Wopt", MUTED, 26, "start")} />
+            <ReferenceLine yAxisId="th" x={conwip} stroke={POINT} strokeWidth={1.5} label={staggeredRefLabel("CONWIP", POINT, 42, "start")} />
             {showBase ? (
               <ReferenceLine yAxisId="th" x={CONTROL_DEMO.conwipBase} stroke="#a3a3a3" strokeDasharray="5 4" />
             ) : null}

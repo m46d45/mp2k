@@ -3,6 +3,7 @@ import { fetchStats, type Mp2kStats } from "@/lib/mp2k/stats-client";
 import { loadCohortLabel, saveCohortLabel } from "@/lib/mp2k/persist";
 import { Users, PlayCircle, RefreshCw, CalendarDays } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { formatNum } from "@/lib/mp2k/ops-science";
 
 function formatWhen(iso: string): string {
   const d = new Date(iso);
@@ -158,7 +159,7 @@ export function StatsPanel() {
           icon={PlayCircle}
           label="Rata-rata / pengunjung"
           value={
-            stats && stats.visitors > 0 ? (stats.simulations / stats.visitors).toFixed(1) : "—"
+            stats && stats.visitors > 0 ? formatNum(stats.simulations / stats.visitors, 1) : "—"
           }
           hint="jumlah simulasi selesai"
         />
@@ -167,30 +168,37 @@ export function StatsPanel() {
       <div className="rounded-[var(--radius-xl)] border border-border bg-surface p-5">
         <h3 className="text-sm font-semibold tracking-tight">Grafik harian</h3>
         <p className="mt-1 text-xs text-muted">Batang gelap = kunjungan · batang penuh = simulasi</p>
-        <div
-          className="mt-4 grid items-end gap-1.5"
-          style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}
-        >
-          {(dailyFiltered.length
-            ? dailyFiltered
-            : Array.from({ length: 7 }, () => ({ day: "", visits: 0, sims: 0 }))
-          ).map((d, i) => (
-            <div key={d.day || i} className="flex flex-col items-center gap-1">
-              <div className="flex h-24 w-full items-end justify-center gap-0.5">
-                <div
-                  className="w-1/2 min-h-0.5 rounded-sm bg-fg/25"
-                  style={{ height: `${Math.max(4, (d.visits / maxBar) * 100)}%` }}
-                  title={`${d.day} · ${d.visits} kunjungan`}
-                />
-                <div
-                  className="w-1/2 min-h-0.5 rounded-sm bg-fg"
-                  style={{ height: `${Math.max(4, (d.sims / maxBar) * 100)}%` }}
-                  title={`${d.day} · ${d.sims} simulasi`}
-                />
+        <div className="mt-4 flex gap-2">
+          <div className="flex h-24 w-8 shrink-0 flex-col justify-between text-right text-[10px] tabular-nums text-faint">
+            <span>{formatNum(maxBar, 0)}</span>
+            <span>{formatNum(maxBar / 2, maxBar >= 10 ? 0 : 1)}</span>
+            <span>0</span>
+          </div>
+          <div
+            className="grid min-w-0 flex-1 items-end gap-1.5"
+            style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}
+          >
+            {(dailyFiltered.length
+              ? dailyFiltered
+              : Array.from({ length: 7 }, () => ({ day: "", visits: 0, sims: 0 }))
+            ).map((d, i) => (
+              <div key={d.day || i} className="flex flex-col items-center gap-1">
+                <div className="flex h-24 w-full items-end justify-center gap-0.5 border-b border-border">
+                  <div
+                    className="w-1/2 rounded-sm bg-fg/25"
+                    style={{ height: d.visits <= 0 ? "0%" : `${(d.visits / maxBar) * 100}%` }}
+                    title={`${d.day} · ${d.visits} kunjungan`}
+                  />
+                  <div
+                    className="w-1/2 rounded-sm bg-fg"
+                    style={{ height: d.sims <= 0 ? "0%" : `${(d.sims / maxBar) * 100}%` }}
+                    title={`${d.day} · ${d.sims} simulasi`}
+                  />
+                </div>
+                <span className="text-[10px] text-faint">{d.day ? d.day.slice(8) : "—"}</span>
               </div>
-              <span className="text-[10px] text-faint">{d.day ? d.day.slice(8) : "—"}</span>
-            </div>
-          ))}
+            ))}
+          </div>
         </div>
       </div>
 

@@ -275,14 +275,15 @@ export function CaseStrategies() {
                 <YAxis domain={[0, 5]} ticks={[0, 1, 2, 3, 4, 5]} tick={{ fill: MUTED, fontSize: 11 }} width={28} />
                 <Tooltip formatter={(v: number, name: string) => [`${v} / 5`, name]} />
                 <Legend verticalAlign="top" height={28} wrapperStyle={{ fontSize: 11 }} />
-                <Bar dataKey="Durasi" fill="#64748b" radius={[3, 3, 0, 0]} isAnimationActive={false}>
+                <Bar dataKey="Durasi" name="Durasi" fill="#64748b" radius={[3, 3, 0, 0]} isAnimationActive={false}>
                   <LabelList dataKey="Durasi" position="top" fill={MUTED} fontSize={10} />
                 </Bar>
-                <Bar dataKey="Biaya" fill="#f97316" radius={[3, 3, 0, 0]} isAnimationActive={false}>
+                <Bar dataKey="Biaya" name="Biaya" fill="#f97316" radius={[3, 3, 0, 0]} isAnimationActive={false}>
                   <LabelList dataKey="Biaya" position="top" fill={MUTED} fontSize={10} />
                 </Bar>
                 <Bar
                   dataKey="WIP puncak"
+                  name="WIP puncak"
                   fill="#7c3aed"
                   radius={[3, 3, 0, 0]}
                   isAnimationActive={false}

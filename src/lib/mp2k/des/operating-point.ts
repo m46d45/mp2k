@@ -1,5 +1,4 @@
 import type { DesMetrics, DesParams } from "./engine";
-import { KINGMAN_Y_MAX } from "../ops-science";
 
 /** Shared visual tokens — same on Simulasi metrics & Analitik strip/charts */
 export const DES_METRIC_COLORS = {
@@ -100,7 +99,7 @@ export function buildOperatingPoint(
     bottleneck,
     simTime: des.simTime,
     params: { ...params },
-    ctRatioBot: Math.min(Math.max(ctRatioBot, 0), KINGMAN_Y_MAX),
+    ctRatioBot: Math.max(ctRatioBot, 0),
     teBot,
     mBot,
     thBot: des.thByResource?.[bottleneck] ?? 0,

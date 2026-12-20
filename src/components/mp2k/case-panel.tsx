@@ -1,9 +1,13 @@
+import { useEffect } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { BuildingView } from "@/components/mp2k/building-view";
 import { CaseStrategies } from "@/components/mp2k/case-strategies";
 import { cn } from "@/lib/utils";
 import type { CaseMode } from "@/lib/mp2k/persist";
+import { useMp2k } from "@/lib/mp2k/store";
+import { useCostLab } from "@/lib/mp2k/cost-store";
+import { formatNum } from "@/lib/mp2k/ops-science";
 import {
   Hammer,
   Factory,
@@ -31,6 +35,14 @@ export function CasePanel({
   onCaseModeChange: (m: CaseMode) => void;
 }) {
   const ringkas = caseMode === "ringkas";
+  const conwip = useMp2k((s) => s.desParams.conwip);
+  const stock = useMp2k((s) => s.desParams.panelBufferInitial);
+  const tTarget = useCostLab((s) => s.rates.tTarget);
+  const hydrateCost = useCostLab((s) => s.hydrate);
+
+  useEffect(() => {
+    hydrateCost();
+  }, [hydrateCost]);
 
   return (
     <div className="space-y-6">
@@ -219,26 +231,36 @@ export function CasePanel({
       {!ringkas ? (
         <Card className="border-fg/20">
           <CardHeader className="pb-2">
-            <CardTitle className="text-base">Notasi process map</CardTitle>
-            <CardDescription>Operasi □ · Antrian △ · Stok ○</CardDescription>
+            <CardTitle className="text-base">Peta proses</CardTitle>
+            <CardDescription>Operasi □ · Antrian △ · Stok ○ · parameter aktif dari Simulasi / Lab Biaya</CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
             <div className="grid gap-2 sm:grid-cols-3">
               <div className="rounded-[var(--radius-sm)] border border-border bg-surface p-3 text-center">
                 <p className="font-mono text-2xl text-fg">□</p>
                 <p className="mt-1 text-sm font-medium text-fg">Operasi</p>
+                <p className="mt-1 text-[11px] text-muted">M kolom · N balok · F panel</p>
               </div>
               <div className="rounded-[var(--radius-sm)] border border-border bg-surface p-3 text-center">
                 <p className="font-mono text-2xl text-fg">△</p>
-                <p className="mt-1 text-sm font-medium text-fg">Antrian</p>
+                <p className="mt-1 text-sm font-medium text-fg">Antrian / CONWIP</p>
+                <p className="mt-1 text-[11px] text-muted">
+                  Batas CONWIP aktif = <span className="font-mono text-fg">{formatNum(conwip, 0)}</span>
+                </p>
               </div>
               <div className="rounded-[var(--radius-sm)] border border-border bg-surface p-3 text-center">
                 <p className="font-mono text-2xl text-fg">○</p>
-                <p className="mt-1 text-sm font-medium text-fg">Stok</p>
+                <p className="mt-1 text-sm font-medium text-fg">Stok panel</p>
+                <p className="mt-1 text-[11px] text-muted">
+                  S aktif = <span className="font-mono text-fg">{formatNum(stock, 0)}</span>
+                  {" · "}
+                  T_target = <span className="font-mono text-fg">{formatNum(tTarget)} hari</span>
+                </p>
               </div>
             </div>
             <p className="text-sm text-muted leading-relaxed">
-              Alur tipikal: <span className="font-mono text-fg">○ → △ → □ → △ → □</span>.
+              Alur tipikal: <span className="font-mono text-fg">○ stok S={formatNum(stock, 0)} → △ CONWIP={formatNum(conwip, 0)} → □ operasi → △ → □</span>.
+              Biaya waktu memakai T_target {formatNum(tTarget)} hari (default 35).
             </p>
           </CardContent>
         </Card>

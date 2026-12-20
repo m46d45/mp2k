@@ -6,6 +6,7 @@ import {
   DEMO_SYSTEM,
   DEMO_COLORS,
   formatNum,
+  formatAxisTick,
   formatCtwip,
   ctwipChart,
   ctwipBestAt,
@@ -16,6 +17,7 @@ import {
   IdentityRow,
   Say,
 } from "@/components/mp2k/intro-shared";
+import { staggeredRefLabel } from "@/components/mp2k/chart-labels";
 import {
   ResponsiveContainer,
   LineChart,
@@ -76,11 +78,7 @@ export function CtwipLesson({
   }, [series]);
 
   const showBase = !!sc && Math.abs(wip - CTWIP_BASE.wip) > 0.5;
-  const yMax = Math.max(
-    12,
-    ...series.map((p) => Math.max(p.ctBest, p.ctVar)),
-    at.ctVar * 1.1,
-  );
+  const yMax = 20;
 
   const ctwipMeta = INTRO_CURVES.find((c) => c.id === "ctwip");
 
@@ -143,13 +141,14 @@ export function CtwipLesson({
       />
       <div className="h-[280px] w-full sm:h-[320px]">
         <ResponsiveContainer width="100%" height="100%">
-          <LineChart data={series} margin={{ top: 12, right: 16, left: 4, bottom: 20 }}>
+          <LineChart data={series} margin={{ top: 28, right: 16, left: 4, bottom: 20 }}>
             <CartesianGrid stroke={GRID} strokeDasharray="3 3" />
             <XAxis
               dataKey="wip"
               type="number"
-              domain={[0, Math.ceil(meta.wipMax)]}
-              ticks={[0, 8, 16, 24, Math.ceil(meta.wipMax)]}
+              domain={[0, 32]}
+              ticks={[0, 8, 16, 24, 32]}
+              tickFormatter={(v) => formatAxisTick(Number(v))}
               tick={{ fill: MUTED, fontSize: 11 }}
               label={{
                 value: "WIP",
@@ -160,7 +159,9 @@ export function CtwipLesson({
               }}
             />
             <YAxis
-              domain={[0, Math.ceil(yMax)]}
+              domain={[0, yMax]}
+              ticks={[0, 4, 8, 12, 16, 20]}
+              tickFormatter={(v) => formatAxisTick(Number(v))}
               tick={{ fill: MUTED, fontSize: 11 }}
               label={{
                 value: "CT",
@@ -179,13 +180,13 @@ export function CtwipLesson({
               x={meta.W_min}
               stroke={DEMO_COLORS.W0}
               strokeWidth={1.5}
-              label={{ value: "W0", position: "top", fill: DEMO_COLORS.W0, fontSize: 11 }}
+              label={staggeredRefLabel("W0", DEMO_COLORS.W0, 14, "end")}
             />
             <ReferenceLine
               x={meta.W_opt}
               stroke={DEMO_COLORS.Wopt}
               strokeDasharray="4 3"
-              label={{ value: "Wopt", position: "insideTopLeft", fill: DEMO_COLORS.Wopt, fontSize: 10 }}
+              label={staggeredRefLabel("Wopt", DEMO_COLORS.Wopt, 28, "start")}
             />
             <Line
               type="monotone"
@@ -223,6 +224,13 @@ export function CtwipLesson({
               fill={ORANGE}
               stroke="#fff"
               strokeWidth={2}
+              label={{
+                value: "operasi",
+                position: wip > 24 ? "left" : "right",
+                fill: ORANGE,
+                fontSize: 10,
+                offset: 10,
+              }}
             />
           </LineChart>
         </ResponsiveContainer>

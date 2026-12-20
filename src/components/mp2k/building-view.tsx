@@ -25,7 +25,9 @@ const PLAN_H = PAD * 2 + (COL_ROWS - 1) * CELL;
 const STORY_H = 44;
 const FOUND_H = 12;
 const ELEV_TOP = 18;
-const ELEV_H = ELEV_TOP + STORY_H * 2 + FOUND_H + 28;
+const COL_LABEL_Y_OFFSET = 16;
+const CAPTION_Y_OFFSET = 34;
+const ELEV_H = ELEV_TOP + STORY_H * 2 + FOUND_H + 52;
 const SVG_W = PAD * 2 + (COL_COLS - 1) * CELL;
 
 function colX(c: number): number {
@@ -41,7 +43,7 @@ function statusFill(
   kind: "col" | "beam" | "panel" | "found",
 ): string {
   if (kind === "found") return "var(--color-foundation)";
-  if (!status || status === "empty") return "var(--color-empty)";
+  if (!status || status === "empty") return "#cfcfcd";
   if (status === "queued") return "#c8c8c6";
   if (status === "producing") return "#9a9a98";
   if (status === "ready") return "#6a6a68";
@@ -237,8 +239,12 @@ export function BuildingView() {
           <Legend swatch="var(--color-column)" label="Kolom M" />
           <Legend swatch="var(--color-beam)" label="Balok N" />
           <Legend swatch="var(--color-panel)" label="Panel F" />
-          <Legend swatch="var(--color-void)" label="Void hanya L1" border />
+          <Legend swatch="var(--color-void)" label="Void hanya L1" border hatch />
           <Legend swatch="var(--color-stair)" label="Tangga L1→L2" />
+          <span className="inline-flex items-center gap-1.5">
+            <span className="font-mono text-[10px] font-semibold text-fg">Z6*</span>
+            Z6* = 2 panel + void tangga L1
+          </span>
         </div>
       </div>
 
@@ -307,7 +313,7 @@ export function BuildingView() {
               stroke="var(--color-fg)"
               strokeWidth={1}
               strokeDasharray="2 3"
-              opacity={0.25}
+              opacity={0.55}
             />
             <text
               x={colX(STAIR_COL)}
@@ -393,7 +399,9 @@ export function BuildingView() {
                         height={CELL - 28}
                         rx={2}
                         fill={statusFill(st, "panel")}
-                        opacity={st === "empty" ? 0.3 : 0.95}
+                        opacity={st === "empty" ? 0.72 : 0.95}
+                        stroke={st === "empty" ? "var(--color-border-strong)" : "none"}
+                        strokeWidth={st === "empty" ? 0.8 : 0}
                       />
                     );
                   })}
@@ -406,13 +414,23 @@ export function BuildingView() {
                       status={stairSt}
                     />
                   )}
+                  <rect
+                    x={x + CELL / 2 - 12}
+                    y={y + 3}
+                    width={24}
+                    height={11}
+                    rx={2}
+                    fill="var(--color-surface)"
+                    stroke="var(--color-border)"
+                    strokeWidth={0.6}
+                  />
                   <text
                     x={x + CELL / 2}
                     y={y + 12}
                     textAnchor="middle"
-                    fill={active ? "var(--color-fg)" : "var(--color-faint)"}
+                    fill="var(--color-fg)"
                     fontSize={9}
-                    fontWeight={600}
+                    fontWeight={700}
                   >
                     Z{z}
                     {isStairZone(z) ? (viewFloor === 1 ? "*" : "") : ""}
@@ -464,7 +482,7 @@ export function BuildingView() {
                   stroke={statusFill(beams[e.key], "beam")}
                   strokeWidth={beams[e.key] === "installed" || beams[e.key] === "ready" ? 5 : 3}
                   strokeLinecap="round"
-                  opacity={beams[e.key] === "empty" ? 0.25 : 1}
+                  opacity={beams[e.key] === "empty" ? 0.55 : 1}
                 />
               ));
             })}
@@ -505,9 +523,9 @@ export function BuildingView() {
                 x2={colX(c)}
                 y2={16}
                 stroke="var(--color-fg)"
-                strokeWidth={c === STAIR_COL ? 1.25 : 1}
-                strokeDasharray="2 2"
-                opacity={c === STAIR_COL ? 0.55 : 0.3}
+                strokeWidth={c === STAIR_COL ? 1.6 : 1.25}
+                strokeDasharray="3 2"
+                opacity={c === STAIR_COL ? 0.85 : 0.62}
               />
             ))}
           </svg>
@@ -530,9 +548,10 @@ export function BuildingView() {
               fill={statusFill("installed", "found")}
             />
             <text
-              x={PAD - 8}
-              y={ELEV_TOP + STORY_H * 2 + FOUND_H + 14}
-              fill="var(--color-faint)"
+              x={SVG_W / 2}
+              y={ELEV_TOP + STORY_H * 2 + FOUND_H + CAPTION_Y_OFFSET}
+              textAnchor="middle"
+              fill="var(--color-muted)"
               fontSize={9}
             >
               Fondasi + sloof siap · jejak denah
@@ -583,7 +602,7 @@ export function BuildingView() {
                     stroke={statusFill(st, "beam")}
                     strokeWidth={st === "installed" || st === "ready" ? 5 : 3}
                     strokeLinecap="round"
-                    opacity={st === "empty" ? 0.2 : 1}
+                    opacity={st === "empty" ? 0.5 : 1}
                   />
                 );
               });
@@ -612,7 +631,7 @@ export function BuildingView() {
                           height={5}
                           rx={1}
                           fill={statusFill(st, "panel")}
-                          opacity={st === "empty" ? 0.2 : 0.9}
+                          opacity={st === "empty" ? 0.55 : 0.9}
                         />
                       );
                     })}
@@ -647,22 +666,21 @@ export function BuildingView() {
                   status={stairSt}
                 />
                 <text
-                  x={colX(STAIR_COL)}
-                  y={ELEV_TOP + STORY_H + STORY_H / 2}
-                  textAnchor="middle"
-                  fill="var(--color-faint)"
+                  x={colX(STAIR_COL) + 14}
+                  y={ELEV_TOP + STORY_H + STORY_H / 2 + 3}
+                  textAnchor="start"
+                  fill="var(--color-fg)"
                   fontSize={7}
                   fontFamily="var(--font-mono)"
-                  dy={-STORY_H / 2 + 2}
                 >
                   L1→L2
                 </text>
                 {/* L2 at C3: solid floor (3 panels) — no stair shaft above */}
                 <text
-                  x={colX(STAIR_COL)}
+                  x={colX(STAIR_COL) + 14}
                   y={ELEV_TOP + STORY_H / 2 + 3}
-                  textAnchor="middle"
-                  fill="var(--color-faint)"
+                  textAnchor="start"
+                  fill="var(--color-muted)"
                   fontSize={7}
                 >
                   panel
@@ -695,7 +713,7 @@ export function BuildingView() {
                     fill={statusFill(stL1 === "empty" ? "empty" : stL1, "col")}
                     stroke={c === STAIR_COL ? "var(--color-fg)" : "var(--color-border-strong)"}
                     strokeWidth={c === STAIR_COL ? 1.5 : 1}
-                    opacity={stL1 === "empty" ? 0.35 : 1}
+                    opacity={stL1 === "empty" ? 0.7 : 1}
                   />
                   <rect
                     x={colX(c) - 5}
@@ -706,7 +724,7 @@ export function BuildingView() {
                     fill={statusFill(stL2 === "empty" ? "empty" : stL2, "col")}
                     stroke={c === STAIR_COL ? "var(--color-fg)" : "var(--color-border-strong)"}
                     strokeWidth={c === STAIR_COL ? 1.5 : 1}
-                    opacity={stL2 === "empty" ? 0.25 : 1}
+                    opacity={stL2 === "empty" ? 0.62 : 1}
                   />
                   <rect
                     x={colX(c) - 7}
@@ -718,7 +736,7 @@ export function BuildingView() {
                   />
                   <text
                     x={colX(c)}
-                    y={ELEV_H - 6}
+                    y={ELEV_TOP + STORY_H * 2 + FOUND_H + COL_LABEL_Y_OFFSET}
                     textAnchor="middle"
                     fill={c === STAIR_COL ? "var(--color-fg)" : "var(--color-faint)"}
                     fontSize={9}
@@ -754,17 +772,21 @@ function Legend({
   swatch,
   label,
   border,
+  hatch,
 }: {
   swatch: string;
   label: string;
   border?: boolean;
+  hatch?: boolean;
 }) {
   return (
     <span className="inline-flex items-center gap-1.5">
       <span
-        className="size-2.5 rounded-sm"
+        className="size-2.5 rounded-full"
         style={{
-          background: swatch,
+          background: hatch
+            ? "repeating-linear-gradient(135deg, #d4d4d2 0 1.5px, #f4f4f2 1.5px 3.5px)"
+            : swatch,
           border: border ? "1px dashed var(--color-border-strong)" : undefined,
         }}
       />

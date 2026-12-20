@@ -152,7 +152,16 @@ export const COST_COLORS = {
 
 export function formatRpJt(n: number, digits = 1): string {
   if (!Number.isFinite(n)) return "—";
-  if (Math.abs(n) >= 100) return n.toFixed(0);
-  if (Math.abs(n) >= 10) return n.toFixed(1);
-  return n.toFixed(digits);
+  const abs = Math.abs(n);
+  const frac = abs >= 100 ? 0 : abs >= 10 ? 1 : digits;
+  return n.toLocaleString("id-ID", {
+    minimumFractionDigits: frac,
+    maximumFractionDigits: frac,
+  });
+}
+
+/** Integer Rp jt ticks: 0, 250, 500, 750, 1.000, 1.250, 1.500. */
+export function formatRpJtTick(n: number): string {
+  if (!Number.isFinite(n)) return "—";
+  return Math.round(n).toLocaleString("id-ID");
 }

@@ -1,6 +1,9 @@
 import {
   formatNum,
+  formatNumber,
   formatPct,
+  formatPctInt,
+  formatAxisTick,
   inventoryFillRate,
   kingmanCTnorm,
   KINGMAN_V_LEVELS,
@@ -156,7 +159,7 @@ export const KINGMAN_SCENARIOS: IntroScenario<KingmanPoint>[] = [
 
 export function kingmanFrom(p: KingmanPoint): { u: number; v: number; ratio: number } {
   const raw = p.v <= 0 ? 1 : kingmanCTnorm(p.u, p.v);
-  const ratio = !Number.isFinite(raw) || raw > KINGMAN_Y_MAX ? KINGMAN_Y_MAX : raw;
+  const ratio = Number.isFinite(raw) ? raw : KINGMAN_Y_MAX;
   return { u: p.u, v: p.v, ratio };
 }
 
@@ -206,6 +209,7 @@ export function ctwipChart() {
     ca: DEMO_SYSTEM.ca,
     ce: DEMO_SYSTEM.ce,
     conwip: DEMO_SYSTEM.Wopt,
+    wipMax: 32,
   });
 }
 
@@ -274,7 +278,7 @@ export const INV_SCENARIOS: IntroScenario<InvApply>[] = [
 export const INV_Z_STEPS = [0.4, 1.05, 1.85] as const;
 
 /** Intro inventory axis: Y = base-stock S, X = fill rate. Curve starts at FR near 0. */
-export const INV_Y_MAX = 28;
+export const INV_Y_MAX = 30;
 
 export function invCurve(leadTime: number, demandCv: number) {
   const series: { inv: number; fr: number; s: number }[] = [];
@@ -363,6 +367,7 @@ export function controlChart(conwip: number) {
     ca: CONTROL_DEMO.ca,
     ce: CONTROL_DEMO.ce,
     conwip,
+    wipMax: 64,
   });
 }
 
@@ -375,4 +380,4 @@ export function formatKingman(p: KingmanPoint): string {
   return `ū=${formatPct(p.u)} · V=${formatNum(p.v)} · CT/te=${formatNum(r.ratio)}`;
 }
 
-export { formatNum, formatPct };
+export { formatNum, formatNumber, formatPct, formatPctInt, formatAxisTick };

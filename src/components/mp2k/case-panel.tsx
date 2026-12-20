@@ -295,7 +295,7 @@ export function CasePanel({
           <CardHeader className="pb-2">
             <div className="flex items-center gap-2">
               <GitBranch className="size-4 text-muted" />
-              <CardTitle className="text-base">5 tuas PPM</CardTitle>
+              <CardTitle className="text-base">5 pengungkit PPM</CardTitle>
             </div>
           </CardHeader>
           <CardContent>

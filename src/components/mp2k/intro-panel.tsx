@@ -111,7 +111,7 @@ export function IntroPanel({ onOpenLab, curve, onCurveChange }: Props) {
         </div>
 
         <p className="text-sm text-muted leading-relaxed">
-          Di Project Production Management (PPM), kinerja aliran diatur lewat lima tuas:{" "}
+          Di Project Production Management (PPM), kinerja aliran diatur lewat lima pengungkit:{" "}
           <strong className="text-fg">Product Design</strong>,{" "}
           <strong className="text-fg">Process Design</strong>,{" "}
           <strong className="text-fg">Capacity</strong>,{" "}
@@ -123,7 +123,7 @@ export function IntroPanel({ onOpenLab, curve, onCurveChange }: Props) {
           <strong className="text-fg">Process Design</strong> datang lebih dulu.
           Pilihan moda (manual, near-site, far-supply), bentuk elemen struktur, dan urutan kerja
           menentukan seberapa besar variabilitas yang masuk ke sistem, seberapa ketat kapasitas yang tersedia,
-          dan seberapa banyak inventory yang harus disediakan. Kedua tuas desain ini tidak berdiri di luar kurva —
+          dan seberapa banyak inventory yang harus disediakan. Kedua pengungkit desain ini tidak berdiri di luar kurva —
           justru harus diarahkan dengan mempertimbangkan hubungan kuantitatif yang terbaca di kurva.
         </p>
         <p className="text-sm text-muted leading-relaxed">

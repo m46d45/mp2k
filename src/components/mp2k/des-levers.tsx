@@ -31,7 +31,7 @@ export function DesLeversPanel() {
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
-        <h2 className="text-sm font-semibold tracking-tight">3 tuas DES</h2>
+        <h2 className="text-sm font-semibold tracking-tight">3 pengungkit DES</h2>
         <Badge variant="default">Capacity</Badge>
         <Badge variant="default">Variability</Badge>
         <Badge variant="default">Inventory</Badge>
@@ -40,7 +40,7 @@ export function DesLeversPanel() {
       <p className="text-xs text-muted leading-relaxed">
         Product design dan Process design sudah ditetapkan di Kasus. Pilih{" "}
         <strong className="text-fg">preset</strong>, atau ubah parameter sendiri — DES diulang dari
-        awal dengan tuas yang baru.
+        awal dengan pengungkit yang baru.
       </p>
 
       {/* Guided presets */}

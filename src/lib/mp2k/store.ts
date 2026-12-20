@@ -273,7 +273,7 @@ export const useMp2k = create<Mp2kState>((set, get) => ({
   step: () => {
     const s = get();
     if (s.desComplete || s.phase === "complete") {
-      set({ lastMessage: "DES selesai. Reset atau ubah parameter tuas untuk run baru." });
+      set({ lastMessage: "DES selesai. Reset atau ubah parameter pengungkit untuk run baru." });
       set({ playing: false });
       return;
     }

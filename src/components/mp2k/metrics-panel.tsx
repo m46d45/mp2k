@@ -73,7 +73,7 @@ export function MetricsPanel() {
       {/* DES ops-science empirics */}
       <div className="rounded-[var(--radius-md)] border border-border bg-surface p-4">
         <p className="text-[11px] font-medium uppercase tracking-wide text-faint">
-          Hasil DES · 3 tuas (empiris)
+          Hasil DES · 3 pengungkit (empiris)
         </p>
         <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
           <Stat label="Waktu T" value={`${formatNum(simTime)} hari`} />

@@ -5,7 +5,7 @@
 **Status:** baseline pengajaran setelah audit Analitik. Menggantikan angka seed 42 pada `docs/spesifikasi-metrik-des-v1-2026-12-18.md` untuk preset dan precedence. Definisi CT, WIP, Little, Kingman stasiun, dan FR base-stock tetap.  
 **Seed acuan:** 42 · `Run all` · `maxEvents = 8000`.
 
-Dokumen ini untuk disalin ke Drive. Kode tetap di GitHub. Pemodelan biaya dan sapuan multi-seed tidak termasuk versi ini.
+Dokumen ini untuk disalin ke Drive. Kode tetap di GitHub. Pemodelan biaya dan sapuan multi-seed ada di `docs/spesifikasi-biaya-sesi-uji-v1-2026-12-20.md`.
 
 ## 1. Dua sistem acuan
 

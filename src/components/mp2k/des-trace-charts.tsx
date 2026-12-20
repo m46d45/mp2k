@@ -32,7 +32,9 @@ export function DesTraceCharts() {
   const trace = useMp2k((s) => s.desTrace ?? []);
   const conwip = useMp2k((s) => s.desParams.conwip);
   const ready = trace.length > 1;
-  const maxWip = ready ? Math.max(...trace.map((p) => p.wip), 0) : 0;
+  const tracedMax = ready ? Math.max(...trace.map((p) => p.wip), 0) : 0;
+  const recordedMax = useMp2k((s) => s.desMetrics?.maxWip ?? 0);
+  const maxWip = Math.max(tracedMax, recordedMax);
   /** Garis CONWIP hanya di domain jika dekat jejak — kalau jauh, catatan saja agar kurva tidak gepeng. */
   const conwipInView = ready && conwip <= Math.max(maxWip * 1.35, maxWip + 2, 1);
   const wipYMax = ready
@@ -148,7 +150,7 @@ export function DesTraceCharts() {
                   WIP over Time
                 </p>
                 <p className="mt-0.5 text-[11px] text-muted">
-                  Job running di lab — bisa naik lalu stabil; bukan burn-down proyek sampai finish.
+                  WIP = job antre + sedang diproses. Jejak bisa di-downsample, jadi angka maks di bawah memakai puncak run yang tercatat mesin.
                   {" "}
                   Garis oranye = plafon <strong className="text-fg">CONWIP</strong> (Control).
                 </p>
@@ -210,16 +212,13 @@ export function DesTraceCharts() {
                     <strong className="text-fg">CONWIP = {conwip}</strong> di atas jejak WIP (max{" "}
                     {formatNum(maxWip)}). Plafon Control praktis tidak mengikat — bandingkan preset{" "}
                     <strong className="text-fg">CONWIP ketat</strong> (4) agar garis oranye muncul di
-                    grafik. Acuan: W0 = rb×T0 = 8 · Wopt ≈ 14.
+                    grafik. W0=8 dan Wopt≈14 adalah sistem demo Pengenalan, bukan WIP kritis stasiun DES.
                   </p>
                 ) : (
                   <p className="mt-1.5 text-[11px] text-muted leading-relaxed">
-                    Acuan teori: <span className="font-mono text-fg">W0 = rb×T0 = 8</span>
-                    {" · "}
-                    <span className="font-mono text-fg">Wopt ≈ 14</span>
-                    {" · "}
-                    CONWIP aktif = {conwip}. Preset <strong className="text-fg">WIP bebas</strong>{" "}
-                    (40) vs <strong className="text-fg">CONWIP ketat</strong> (4).
+                    CONWIP aktif = {conwip}. WIP maks run = {formatNum(maxWip)}.
+                    Sistem demo Pengenalan: W0=8 · Wopt≈14. Preset <strong className="text-fg">WIP bebas</strong>{" "}
+                    (push, CONWIP 40) vs <strong className="text-fg">CONWIP ketat</strong> (4).
                   </p>
                 )}
               </div>

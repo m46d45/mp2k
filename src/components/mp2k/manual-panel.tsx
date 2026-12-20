@@ -328,11 +328,11 @@ export function ManualPanel({ onBack, backLabel = "Kembali" }: { onBack: () => v
                 <li>
                   Pilih preset (enam): <strong className="text-fg">Dasar</strong> · Variability tinggi ·
                   Inventory ketat · Capacity longgar ·{" "}
-                  <strong className="text-fg">WIP bebas</strong> (CONWIP=40) ·{" "}
-                  <strong className="text-fg">CONWIP ketat</strong> (CONWIP=4, di bawah W0=8)
+                  <strong className="text-fg">WIP bebas</strong> (rilis push, CONWIP=40) ·{" "}
+                  <strong className="text-fg">CONWIP ketat</strong> (CONWIP=4, plafon mengikat)
                 </li>
                 <li>
-                  Baca pertanyaan/hint — untuk Control: acuan W0 = rb×T0 = 8 · Wopt ≈ 14
+                  Baca pertanyaan/hint. W0=8 dan Wopt≈14 adalah sistem demo Pengenalan; garis DES memakai CONWIP yang mengikat atau tidak.
                 </li>
                 <li>
                   Tekan <strong className="text-fg">Reset</strong> lalu{" "}

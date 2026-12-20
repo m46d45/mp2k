@@ -112,13 +112,11 @@ export const LITTLE_SCENARIOS: IntroScenario<LittlePoint>[] = [
   {
     id: "L3",
     label: "TH dan CT tetap, WIP diturunkan",
-    say: "Tidak boleh menurunkan WIP tanpa mengubah TH atau CT.",
+    say: "Tidak boleh menurunkan WIP tanpa mengubah TH atau CT. Tanda X merah = titik yang tidak memenuhi WIP = TH × CT.",
     valid: false,
-    apply: { wip: 8, th: 2, ct: 4 },
+    apply: { wip: 4, th: 2, ct: 4 },
   },
 ];
-
-export const LITTLE_ATTEMPT: LittlePoint = { wip: 4, th: 2, ct: 4 };
 
 export function littleLine(th: number): { wip: number; ct: number }[] {
   const t = Math.max(th, 0.25);
@@ -177,7 +175,7 @@ export const CTWIP_BASE: CtwipApply = { wip: DEMO_SYSTEM.W0 };
 export const CTWIP_SCENARIOS: IntroScenario<CtwipApply>[] = [
   {
     id: "W1",
-    label: "WIP di bawah W₀",
+    label: "WIP di bawah W0",
     say: "Di bawah critical WIP: CT dekat T0, tetapi TH belum penuh — sistem masih lapar.",
     valid: true,
     apply: { wip: 4 },
@@ -191,7 +189,7 @@ export const CTWIP_SCENARIOS: IntroScenario<CtwipApply>[] = [
   },
   {
     id: "W3",
-    label: "WIP jauh di atas W₀",
+    label: "WIP jauh di atas W0",
     say: "WIP berlebih: CT naik tajam (best ≈ WIP/rb; +var lebih buruk). TH hampir tidak naik.",
     valid: true,
     apply: { wip: 28 },
@@ -275,22 +273,20 @@ export const INV_SCENARIOS: IntroScenario<InvApply>[] = [
 
 export const INV_Z_STEPS = [0.4, 1.05, 1.85] as const;
 
+/** Intro inventory axis: Y = base-stock S, X = fill rate. Curve starts at FR near 0. */
+export const INV_Y_MAX = 28;
+
 export function invCurve(leadTime: number, demandCv: number) {
-  const series: { inv: number; fr: number }[] = [];
-  for (let i = 0; i <= 36; i++) {
-    const z = -0.4 + (3.4 * i) / 36;
-    const r = inventoryFillRate({
-      demandRate: INV_BASE.demandRate,
-      leadTime,
-      demandCv,
-      z,
-    });
+  const series: { inv: number; fr: number; s: number }[] = [];
+  for (let s = 0; s <= INV_Y_MAX; s++) {
+    const r = fillAtStock(INV_BASE.demandRate, leadTime, demandCv, s);
     series.push({
-      inv: Math.max(0, r.avgInventory),
+      inv: s,
+      s,
       fr: r.fillRate * 100,
     });
   }
-  return series;
+  return series.sort((a, b) => a.fr - b.fr || a.s - b.s);
 }
 
 export function invPoint(leadTime: number, demandCv: number, z: number) {
@@ -300,16 +296,18 @@ export function invPoint(leadTime: number, demandCv: number, z: number) {
     demandCv,
     z,
   });
-  return { inv: Math.max(0, r.avgInventory), fr: r.fillRate * 100, baseStock: r.baseStock };
+  const S = Math.max(0, r.baseStock);
+  const atS = fillAtStock(INV_BASE.demandRate, leadTime, demandCv, S);
+  return { inv: S, fr: atS.fillRate * 100, baseStock: S };
 }
 
 export function invFixedStockPoint(leadTime: number, demandCv: number) {
   const S = stockOf(INV_BASE);
   const r = fillAtStock(INV_BASE.demandRate, leadTime, demandCv, S);
   return {
-    inv: Math.max(0, r.avgInventory),
+    inv: S,
     fr: r.fillRate * 100,
-    baseStock: r.baseStock,
+    baseStock: S,
     S,
   };
 }
@@ -335,21 +333,21 @@ export type ControlApply = { conwip: number };
 export const CONTROL_SCENARIOS: IntroScenario<ControlApply>[] = [
   {
     id: "C1",
-    label: "CONWIP di bawah W₀",
+    label: "CONWIP di bawah W0",
     say: "Sistem kelaparan — TH belum penuh, CT dekat T₀. Di Little, WIP kecil dengan TH rendah. Menambah WIP masih menambah output.",
     valid: true,
     apply: { conwip: 4 },
   },
   {
     id: "C2",
-    label: "CONWIP ≈ W_opt",
+    label: "CONWIP ≈ Wopt",
     say: "Zona seimbang di Wopt≈14. TH mendekati rb=2 (kapasitas Little), CT terkendali. Ini Control yang baik.",
     valid: true,
     apply: { conwip: 14 },
   },
   {
     id: "C3",
-    label: "CONWIP jauh di atas W₀",
+    label: "CONWIP jauh di atas W0",
     say: "WIP berlebih hanya memanjangkan CT (lihat Little: WIP↑ → CT↑ bila TH tetap). TH hampir tidak naik.",
     valid: true,
     apply: { conwip: 28 },

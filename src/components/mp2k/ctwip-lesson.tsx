@@ -66,8 +66,14 @@ export function CtwipLesson({
 
   const chart = useMemo(() => ctwipChart(), []);
   const { series, meta } = chart;
-  const at = useMemo(() => ctAtWip(series, wip), [series, wip]);
-  const baseAt = useMemo(() => ctAtWip(series, CTWIP_BASE.wip), [series]);
+  const at = useMemo(() => {
+    const sampled = ctAtWip(series, wip);
+    return { ctBest: ctwipBestAt(wip), ctVar: sampled.ctVar };
+  }, [series, wip]);
+  const baseAt = useMemo(() => {
+    const sampled = ctAtWip(series, CTWIP_BASE.wip);
+    return { ctBest: ctwipBestAt(CTWIP_BASE.wip), ctVar: sampled.ctVar };
+  }, [series]);
 
   const showBase = !!sc && Math.abs(wip - CTWIP_BASE.wip) > 0.5;
   const yMax = Math.max(
@@ -94,7 +100,7 @@ export function CtwipLesson({
           <p className="mt-2 text-xs text-muted">Dengan variabilitas (V &gt; 0):</p>
           <p>CT naik lebih cepat — kurva di atas best-case.</p>
           <p className="text-xs text-muted mt-2">
-            Sistem demo: T0={DEMO_SYSTEM.T0} · rb={DEMO_SYSTEM.rb} · W0={DEMO_SYSTEM.W0} ·
+            Sistem demo: T0={DEMO_SYSTEM.T0} · rb = m/te = {DEMO_SYSTEM.rb} · W0={DEMO_SYSTEM.W0} ·
             Wopt≈{DEMO_SYSTEM.Wopt} · V={formatNum(DEMO_SYSTEM.V)}
           </p>
         </>
@@ -115,13 +121,15 @@ export function CtwipLesson({
       {sc ? (
         <Say>
           {sc.say}{" "}
-          <span className="font-mono text-fg">{formatCtwip(wip, at.ctVar)}</span>
+          <span className="font-mono text-fg">
+            WIP={formatNum(wip)} · CT best={formatNum(ctwipBestAt(wip))} · CT +var≈{formatNum(at.ctVar)}
+          </span>
         </Say>
       ) : (
         <p className="text-sm text-muted">
           Acuan di W0:{" "}
           <span className="font-mono text-fg">
-            {formatCtwip(CTWIP_BASE.wip, baseAt.ctVar)}
+            WIP={formatNum(CTWIP_BASE.wip)} · CT best={formatNum(ctwipBestAt(CTWIP_BASE.wip))} · CT +var≈{formatNum(baseAt.ctVar)}
           </span>
           . Pilih satu if-then.
         </p>
@@ -140,7 +148,8 @@ export function CtwipLesson({
             <XAxis
               dataKey="wip"
               type="number"
-              domain={[0, meta.wipMax]}
+              domain={[0, Math.ceil(meta.wipMax)]}
+              ticks={[0, 8, 16, 24, Math.ceil(meta.wipMax)]}
               tick={{ fill: MUTED, fontSize: 11 }}
               label={{
                 value: "WIP",
@@ -176,7 +185,7 @@ export function CtwipLesson({
               x={meta.W_opt}
               stroke={DEMO_COLORS.Wopt}
               strokeDasharray="4 3"
-              label={{ value: "Wopt", position: "insideTopRight", fill: DEMO_COLORS.Wopt, fontSize: 10 }}
+              label={{ value: "Wopt", position: "insideTopLeft", fill: DEMO_COLORS.Wopt, fontSize: 10 }}
             />
             <Line
               type="monotone"

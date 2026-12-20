@@ -6,6 +6,7 @@ import {
   controlChart,
   formatNum,
 } from "@/lib/mp2k/intro-lessons";
+import { sampleCurve } from "@/lib/mp2k/chart-style";
 import { cn } from "@/lib/utils";
 import { Check } from "lucide-react";
 import {
@@ -120,13 +121,13 @@ export function ControlLesson({ seen, onSee }: { seen: string[]; onSee: (id: str
   const { meta, series } = chart;
   const showBase = !!sc && sc.apply.conwip !== CONTROL_DEMO.conwipBase;
 
-  const thAtCap = conwip <= meta.W_min ? conwip / meta.T0 : meta.TH_max;
-  const ctAtCap = conwip <= 1e-9 ? meta.T0 : conwip / Math.max(thAtCap, 1e-9);
+  const thAtCap = sampleCurve(series, Math.min(conwip, meta.wipMax), "thVar");
+  const ctAtCap = sampleCurve(series, Math.min(conwip, meta.wipMax), "ctVar");
 
   return (
     <LessonShell
       kicker="Control & CONWIP"
-      question={INTRO_CURVES[3].question}
+      question={INTRO_CURVES.find((c) => c.id === "control")?.question ?? ""}
       formula={
         <div className="space-y-3">
           <p className="text-xs text-muted leading-relaxed">
@@ -252,15 +253,15 @@ export function ControlLesson({ seen, onSee }: { seen: string[]; onSee: (id: str
             <Line yAxisId="ct" type="monotone" dataKey="ctBest" name="CT best" stroke="#d1d5db" strokeDasharray="4 3" strokeWidth={1.25} dot={false} isAnimationActive={false} />
             <Line yAxisId="ct" type="monotone" dataKey="ctVar" name="CT +var" stroke="#f59e0b" strokeWidth={2} dot={false} isAnimationActive={false} />
             <ReferenceLine yAxisId="th" x={meta.W_min} stroke="#64748b" strokeDasharray="4 3" label={{ value: "W0", position: "top", fill: MUTED, fontSize: 11 }} />
-            <ReferenceLine yAxisId="th" x={meta.W_opt} stroke="#94a3b8" strokeDasharray="2 2" label={{ value: "Wopt", position: "insideTopRight", fill: MUTED, fontSize: 10 }} />
-            <ReferenceLine yAxisId="th" x={conwip} stroke={POINT} strokeWidth={1.5} label={{ value: "CONWIP", position: "insideTopLeft", fill: POINT, fontSize: 11 }} />
+            <ReferenceLine yAxisId="th" x={meta.W_opt} stroke="#94a3b8" strokeDasharray="2 2" label={{ value: "Wopt", position: "insideTopLeft", fill: MUTED, fontSize: 10 }} />
+            <ReferenceLine yAxisId="th" x={conwip} stroke={POINT} strokeWidth={1.5} label={{ value: "CONWIP", position: Math.abs(conwip - meta.W_opt) < 0.6 ? "insideBottomRight" : "insideTopRight", fill: POINT, fontSize: 11 }} />
             {showBase ? (
               <ReferenceLine yAxisId="th" x={CONTROL_DEMO.conwipBase} stroke="#a3a3a3" strokeDasharray="5 4" />
             ) : null}
             <ReferenceDot
               yAxisId="th"
               x={Math.min(conwip, meta.wipMax)}
-              y={Math.min(thAtCap, meta.TH_max)}
+              y={thAtCap}
               r={7}
               fill={POINT}
               stroke="#fff"
@@ -270,12 +271,7 @@ export function ControlLesson({ seen, onSee }: { seen: string[]; onSee: (id: str
               <ReferenceDot
                 yAxisId="th"
                 x={CONTROL_DEMO.conwipBase}
-                y={Math.min(
-                  CONTROL_DEMO.conwipBase <= baseChart.meta.W_min
-                    ? CONTROL_DEMO.conwipBase / baseChart.meta.T0
-                    : baseChart.meta.TH_max,
-                  baseChart.meta.TH_max,
-                )}
+                y={sampleCurve(baseChart.series, CONTROL_DEMO.conwipBase, "thVar")}
                 r={6}
                 fill="#fff"
                 stroke={POINT}

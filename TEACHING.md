@@ -50,20 +50,20 @@ Preset id: `dasar` · `var_tinggi` · `inv_ketat` · `cap_longgar` · `wip_bebas
 
 ## 3. Kunci rentang (seed 42, Run all)
 
-Angka di bawah adalah **rentang seed 42** setelah definisi CT/WIP/FR dikoreksi (lihat `docs/spesifikasi-metrik-des-v1-2026-12-18.md`). Engine diuji lewat `npm run verify:des` dan `npm test`.
+Angka di bawah adalah **rentang seed 42** setelah precedence, preset Control, dan lapisan Analitik dikoreksi (lihat `docs/spesifikasi-analitik-preset-v1-2026-12-20.md`). Engine diuji lewat `npm run verify:des` dan `npm test`.
 
 | Preset | TH (job/hari) | CT (hari) | WIP | FR | T (hari) | Catatan fasilitasi |
 |--------|---------------|-----------|-----|-----|----------|--------------------|
-| **Dasar** | 3.2–4.2 | 0.38–0.52 | 1.35–2.0 | 30–44% | 29–38 | Little Δ ≈ 0. Kingman panel ≈ +2%. FR ≈ 36% vs teori ≈ 39% |
-| **Variability tinggi** | 3.1–4.1 | 0.60–0.85 | 2.15–3.05 | 40–58% | 29–40 | CT sistem naik jelas vs Dasar; antrian membesar mengikuti V |
-| **Inventory ketat** | 0.8–1.25 | 0.40–0.58 | 0.35–0.65 | 0–8% | 100–150 | S=1, L=5 → stockout hampir semua panel, T panjang |
-| **Capacity longgar** | 3.55–4.7 | 0.22–0.32 | 0.9–1.35 | 12–24% | 25–35 | CT turun vs Dasar |
-| **WIP bebas** | ≈ Dasar | ≈ Dasar | ≈ Dasar | ≈ Dasar | ≈ Dasar | CONWIP=40 tidak mengikat (WIP alami di bawah 12) |
-| **CONWIP ketat** | 2.7–3.65 | 0.33–0.47 | 1.05–1.55 | 33–50% | 33–45 | Jejak WIP ≤ 4; TH turun; CT mendekat ke waktu proses |
+| **Dasar** | 3.1–3.95 | 0.46–0.58 | 1.6–2.05 | 32–41% | 30.5–39 | Little Δ ≈ 0. FR ≈ 36% vs teori ≈ 39% |
+| **Variability tinggi** | 3.2–4.1 | 0.70–0.90 | 2.55–3.25 | 46–60% | 29.5–38 | CT sistem naik vs Dasar. FR satu seed bisa naik |
+| **Inventory ketat** | 1.3–1.75 | 0.43–0.56 | 0.66–0.86 | 4–14% | 70–90 | Hanya S=1. FR dan T bergerak; CT hampir tetap |
+| **Capacity longgar** | 3.5–4.45 | 0.26–0.34 | 1.03–1.32 | 16–22% | 27–34.5 | CT turun vs Dasar |
+| **WIP bebas** | 3.65–4.65 | 1.02–1.32 | 4.25–5.45 | 4–14% | 25.5–33 | Rilis push: WIP dan CT naik vs Dasar |
+| **CONWIP ketat** | 3.1–4.0 | 0.41–0.53 | 1.46–1.87 | 28–36% | 30–39 | Jejak WIP ≤ 4 |
 
 **Yang sering “salah paham”**
 
-1. **WIP bebas ≈ Dasar** — pada seed 42 WIP alami di bawah CONWIP 12, jadi 40 dan 12 sama. Control baru mengikat di CONWIP ketat (=4).
+1. **WIP bebas ≠ Dasar** — WIP bebas memakai rilis push. CONWIP ketat (=4) mengikat puncak jejak WIP. W0=8 adalah sistem demo, bukan stasiun DES.
 2. **Kingman ≠ CT sistem** — baris Kingman adalah CT stasiun tersibuk vs VUT pada λ stasiun itu. Δ kini orde beberapa persen sampai belasan persen, bukan puluhan persen dari definisi yang salah.
 3. **FR Dasar bukan 8%** — tiap panel dihitung sekali terhadap base-stock S. Dasar ≈ 36% (teori ≈ 39%). FR jatuh di Inventory ketat.
 4. **Strategi Tradisional/Hibrid/Industri** di Kasus = indeks konseptual 1–5; **tidak** mengubah DES.

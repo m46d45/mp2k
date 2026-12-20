@@ -139,7 +139,7 @@ export function LittleLesson({
       </div>
       <p className="text-xs text-muted">
         Titik <strong style={{ color: ORANGE }}>oranye</strong> = operating point (sama di chip sistem).
-        Hollow oranye = acuan sebelum if-then.
+        Hollow oranye = acuan sebelum if-then. Tanda <strong className="text-fg">X merah</strong> = percobaan yang tidak sah: WIP, TH, dan CT tidak memenuhi WIP = TH × CT, jadi titik itu tidak jatuh di garis.
       </p>
     </LessonShell>
   );

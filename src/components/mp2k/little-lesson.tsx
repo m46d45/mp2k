@@ -4,6 +4,7 @@ import {
   LITTLE_SCENARIOS,
   LITTLE_BASE,
   formatNum,
+  formatAxisTick,
   formatTriple,
   littleLine,
   DEMO_COLORS,
@@ -99,11 +100,15 @@ export function LittleLesson({
               dataKey="wip"
               type="number"
               domain={[0, 20]}
+              ticks={[0, 4, 8, 12, 16, 20]}
+              tickFormatter={(v) => formatAxisTick(Number(v))}
               tick={{ fill: MUTED, fontSize: 11 }}
               label={{ value: "WIP", position: "insideBottom", offset: -8, fill: MUTED, fontSize: 12 }}
             />
             <YAxis
               domain={[0, 12]}
+              ticks={[0, 2, 4, 6, 8, 10, 12]}
+              tickFormatter={(v) => formatAxisTick(Number(v))}
               tick={{ fill: MUTED, fontSize: 11 }}
               label={{ value: "CT", angle: -90, position: "insideLeft", fill: MUTED, fontSize: 11 }}
             />

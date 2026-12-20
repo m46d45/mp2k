@@ -79,7 +79,10 @@ try {
     assert.ok(Math.abs(snap.inv.fillRate - theory.fillRate) < 1e-6);
     assert.ok(snap.inv.fillRate < 0.6, "must not be the old 95% service target");
     const cmp = compareDesToTheory(dasar.params, m);
-    assert.equal(cmp.rows.find((r) => r.id === "fillrate").theory, `${(theory.fillRate * 100).toFixed(1)}%`);
+    assert.equal(
+      cmp.rows.find((r) => r.id === "fillrate").theory,
+      `${(theory.fillRate * 100).toLocaleString("id-ID", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`,
+    );
   });
 
   check("DES inventory marker uses time-average on-hand, and FR is not clamped", () => {
@@ -142,7 +145,7 @@ try {
     assert.equal(niceCeil(30.8, 1), 31);
     const ticks = axisTicks(31);
     assert.ok(ticks.every((t) => String(t).length <= 6));
-    assert.equal(formatNum(3.675746654396517), "3.68");
+    assert.equal(formatNum(3.675746654396517), "3,68");
     assert.equal(CURVE_SERIES.thVar.name, "TH +var");
   });
 

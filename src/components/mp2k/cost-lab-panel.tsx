@@ -18,6 +18,7 @@ import {
   COST_COLORS,
   costFromMetrics,
   formatRpJt,
+  formatRpJtTick,
   type CostRates,
 } from "@/lib/mp2k/cost";
 import {
@@ -32,7 +33,13 @@ import {
 import { runCostSweep, type SweepResult } from "@/lib/mp2k/des/sweep";
 import { matchPresetId, DES_PRESETS } from "@/lib/mp2k/des/presets";
 import { downloadTextFile } from "@/lib/mp2k/export-lab";
-import { formatNum, formatPct } from "@/lib/mp2k/ops-science";
+import { formatNum, formatPct, formatAxisTick } from "@/lib/mp2k/ops-science";
+import {
+  COST_BAR_MAX_SIZE,
+  COST_Y_MAX,
+  COST_Y_TICKS,
+  costSweepScale,
+} from "@/lib/mp2k/chart-style";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -173,14 +180,12 @@ export function CostLabPanel({ compact = false }: { compact?: boolean }) {
       Inventori: round1(p.cost.cInv),
       Waktu: round1(p.cost.cTime),
     })) ?? [];
-  const sweepYs = sweepChart.flatMap((p) => [p.total, p.Kapasitas, p.Inventori, p.Waktu]);
-  const sweepYMin = sweepYs.length ? Math.min(...sweepYs) : 0;
-  const sweepYMax = sweepYs.length ? Math.max(...sweepYs) : 1;
-  const sweepPad = Math.max(4, (sweepYMax - sweepYMin) * 0.12);
-  const sweepDomain: [number, number] = [
-    Math.max(0, Math.floor(sweepYMin - sweepPad)),
-    Math.ceil(sweepYMax + sweepPad),
-  ];
+  const sweepScale = costSweepScale(sweepChart, sweep?.lever ?? "conwip");
+  const sweepDomain: [number, number] = [0, sweepScale.yMax];
+  const sweepX = sweepChart.map((p) => p.x);
+  const sweepXMin = sweepX.length ? Math.min(...sweepX) : 0;
+  const sweepXMax = sweepX.length ? Math.max(...sweepX) : 1;
+  const stockPeak = sweep?.lever === "S" ? sweepChart.find((p) => p.x === 0) : undefined;
 
   return (
     <div className="space-y-4">
@@ -326,19 +331,31 @@ export function CostLabPanel({ compact = false }: { compact?: boolean }) {
                     ? " Pada skenario Dasar berjam rilis, CONWIP di atas titik jenuh hampir tidak mengikat, sehingga lengan kanan kurva landai."
                     : ""}
                 </p>
+                {sweepScale.overflow != null && stockPeak ? (
+                  <p className="rounded-[var(--radius-sm)] border border-amber-600/30 bg-amber-50 px-3 py-2 text-[11px] text-muted leading-relaxed">
+                    Lonjakan di <strong className="text-fg">S = 0</strong>: C_total ={" "}
+                    <strong className="text-fg">{formatRpJt(sweepScale.overflow)} Rp jt</strong>
+                    {" "}(di atas sumbu 0–{formatRpJtTick(sweepScale.yMax)}). Sumbu dikunci agar garis lain tetap terbaca.
+                  </p>
+                ) : null}
                 <div className="h-[280px] w-full sm:h-[320px]">
                   <ResponsiveContainer width="100%" height="100%">
-                    <LineChart data={sweepChart} margin={{ top: 16, right: 12, left: 4, bottom: 18 }}>
+                    <LineChart data={sweepChart} margin={{ top: 16, right: 12, left: 8, bottom: 18 }}>
                       <CartesianGrid stroke={GRID} strokeDasharray="3 3" />
                       <XAxis
                         dataKey="x"
+                        type="number"
+                        domain={[sweepXMin, sweepXMax]}
+                        ticks={sweepX}
                         tick={{ fill: MUTED, fontSize: 11 }}
+                        tickFormatter={(v) => formatAxisTick(Number(v))}
                         label={{ value: sweep.leverLabel, position: "insideBottom", offset: -8, fill: MUTED, fontSize: 11 }}
                       />
                       <YAxis
                         domain={sweepDomain}
+                        ticks={sweepScale.ticks}
                         tick={{ fill: MUTED, fontSize: 11 }}
-                        tickFormatter={(v) => formatRpJt(Number(v))}
+                        tickFormatter={(v) => formatRpJtTick(Number(v))}
                         label={{ value: "Rp jt", angle: -90, position: "insideLeft", fill: MUTED, fontSize: 11 }}
                       />
                       <Tooltip formatter={(v: number, name: string) => [`${formatRpJt(v)} Rp jt`, name]} />
@@ -350,11 +367,27 @@ export function CostLabPanel({ compact = false }: { compact?: boolean }) {
                       {sweep.points[sweep.minIndex] ? (
                         <ReferenceDot
                           x={sweep.points[sweep.minIndex].x}
-                          y={round1(sweep.points[sweep.minIndex].cost.cTotal)}
+                          y={Math.min(sweepScale.yMax, round1(sweep.points[sweep.minIndex].cost.cTotal))}
                           r={7}
                           fill="#ea580c"
                           stroke="#fff"
                           strokeWidth={2}
+                        />
+                      ) : null}
+                      {sweepScale.overflow != null && stockPeak ? (
+                        <ReferenceDot
+                          x={0}
+                          y={sweepScale.yMax}
+                          r={6}
+                          fill="#b45309"
+                          stroke="#fff"
+                          strokeWidth={2}
+                          label={{
+                            value: `S=0 · ${formatRpJt(sweepScale.overflow)}`,
+                            position: "right",
+                            fill: "#b45309",
+                            fontSize: 10,
+                          }}
                         />
                       ) : null}
                     </LineChart>
@@ -508,15 +541,21 @@ function StackedCostChart({
   return (
     <div className="h-[240px] w-full sm:h-[280px]">
       <ResponsiveContainer width="100%" height="100%">
-        <BarChart data={data} margin={{ top: 8, right: 8, left: 4, bottom: 28 }}>
+        <BarChart data={data} margin={{ top: 8, right: 8, left: 12, bottom: 28 }}>
           <CartesianGrid stroke={GRID} strokeDasharray="3 3" />
           <XAxis dataKey="name" tick={{ fill: MUTED, fontSize: 10 }} interval={0} angle={data.length > 3 ? -20 : 0} textAnchor={data.length > 3 ? "end" : "middle"} height={48} />
-          <YAxis tick={{ fill: MUTED, fontSize: 11 }} tickFormatter={(v) => formatRpJt(Number(v))} />
+          <YAxis
+            domain={[0, COST_Y_MAX]}
+            ticks={COST_Y_TICKS}
+            tick={{ fill: MUTED, fontSize: 11 }}
+            tickFormatter={(v) => formatRpJtTick(Number(v))}
+            label={{ value: "Rp jt", angle: -90, position: "insideLeft", fill: MUTED, fontSize: 11 }}
+          />
           <Tooltip formatter={(v: number, name: string) => [`${formatRpJt(v)} Rp jt`, name]} />
           <Legend verticalAlign="top" height={28} wrapperStyle={{ fontSize: 11 }} />
-          <Bar dataKey="Kapasitas" stackId="cost" fill={COST_COLORS.cap} isAnimationActive={false} />
-          <Bar dataKey="Inventori" stackId="cost" fill={COST_COLORS.inv} isAnimationActive={false} />
-          <Bar dataKey="Waktu" stackId="cost" fill={COST_COLORS.time} isAnimationActive={false} />
+          <Bar dataKey="Kapasitas" stackId="cost" fill={COST_COLORS.cap} maxBarSize={COST_BAR_MAX_SIZE} isAnimationActive={false} />
+          <Bar dataKey="Inventori" stackId="cost" fill={COST_COLORS.inv} maxBarSize={COST_BAR_MAX_SIZE} isAnimationActive={false} />
+          <Bar dataKey="Waktu" stackId="cost" fill={COST_COLORS.time} maxBarSize={COST_BAR_MAX_SIZE} isAnimationActive={false} />
         </BarChart>
       </ResponsiveContainer>
     </div>

@@ -5,6 +5,7 @@ import {
   KINGMAN_BASE,
   KINGMAN_Y_MAX,
   formatNum,
+  formatAxisTick,
   formatPct,
   formatKingman,
   kingmanFrom,
@@ -49,14 +50,16 @@ export function KingmanLesson({
   const ready = KINGMAN_SCENARIOS.every((s) => seen.includes(s.id));
 
   const series = useMemo(() => {
-    const out: { u: number; r0: number; r05: number; r1: number }[] = [];
+    const out: { u: number; r0: number; r05: number | null; r1: number | null }[] = [];
     for (let i = 0; i <= 40; i++) {
-      const u = 0.3 + (0.65 * i) / 40;
+      const u = (0.95 * i) / 40;
+      const r05 = kingmanFrom({ u, v: 0.5 }).ratio;
+      const r1 = kingmanFrom({ u, v: 1 }).ratio;
       out.push({
         u,
         r0: 1,
-        r05: Math.min(KINGMAN_Y_MAX, kingmanFrom({ u, v: 0.5 }).ratio),
-        r1: Math.min(KINGMAN_Y_MAX, kingmanFrom({ u, v: 1 }).ratio),
+        r05: r05 > KINGMAN_Y_MAX ? null : r05,
+        r1: r1 > KINGMAN_Y_MAX ? null : r1,
       });
     }
     return out;
@@ -127,13 +130,16 @@ export function KingmanLesson({
             <XAxis
               dataKey="u"
               type="number"
-              domain={[0.3, 0.95]}
+              domain={[0, 1]}
+              ticks={[0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1]}
               tick={{ fill: MUTED, fontSize: 11 }}
-              tickFormatter={(v) => formatPct(v)}
-              label={{ value: "ū", position: "insideBottom", offset: -8, fill: MUTED, fontSize: 12 }}
+              tickFormatter={(v) => `${Math.round(Number(v) * 100)}%`}
+              label={{ value: "Utilisasi (u)", position: "insideBottom", offset: -8, fill: MUTED, fontSize: 12 }}
             />
             <YAxis
               domain={[0, KINGMAN_Y_MAX]}
+              ticks={[0, 2, 4, 6, 8, 10]}
+              tickFormatter={(v) => formatAxisTick(Number(v))}
               tick={{ fill: MUTED, fontSize: 11 }}
               label={{ value: "CT/te", angle: -90, position: "insideLeft", fill: MUTED, fontSize: 11 }}
             />

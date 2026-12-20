@@ -76,10 +76,10 @@ Modul teori interaktif (satu sistem demo: T0=4, rb=2, W0=8, V=0,5, Wopt≈14):
 1. Pilih **preset eksperimen** (atau atur tuas manual) — enam skenario:
    - **Dasar** — kondisi referensi seimbang.
    - **Variability tinggi** — ca/ce besar → antrian & CT naik.
-   - **Inventory ketat** — buffer/L/CONWIP ketat → risiko stockout panel, FR turun.
+   - **Inventory ketat** — hanya buffer S diketatkan → FR turun, T memanjang; CT sistem hampir diam karena tunggu stok di luar garis.
    - **Capacity longgar** — m lebih besar / te lebih kecil → utilisasi turun, CT cenderung membaik.
-   - **WIP bebas** — CONWIP=40 (plafon Control praktis off).
-   - **CONWIP ketat** — CONWIP=4 di bawah W0 → sistem lapar.
+   - **WIP bebas** — rilis push dan CONWIP=40 → WIP dan CT naik dibanding Dasar.
+   - **CONWIP ketat** — CONWIP=4 mengikat jejak WIP. W0=8 adalah sistem demo Pengenalan, bukan stasiun DES.
 2. Baca **pertanyaan/hint** di bawah preset (panduan diskusi).
 3. Tekan **Run all** (jalankan DES sampai selesai atau sesuai kontrol).
 4. Amati progress, strip titik operasi, tabel **Banding DES ↔ teori**, lalu **Ekspor** CSV/JSON bila perlu dikumpulkan.

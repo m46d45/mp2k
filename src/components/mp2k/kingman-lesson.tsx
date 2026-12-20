@@ -78,15 +78,19 @@ export function KingmanLesson({
             <strong className="text-fg">QT antrian</strong>
           </p>
           <p className="mt-2 text-xs text-muted">Kingman memperkirakan QT (bukan seluruh CT):</p>
-          <p>QT ≈ ((ca²+ce²)/2) × (u/(1−u)) × te</p>
-          <p className="mt-2 text-xs text-muted">Sehingga cycle time total:</p>
-          <p>CT ≈ te + QT = te × (1 + ((ca²+ce²)/2) × (u/(1−u)))</p>
+          <p>V = (c_a² + c_e²) / 2</p>
           <p className="text-xs text-muted mt-1">
-            Base ajar ū=0,80 · V=0,5 pada bottleneck rb=2 (sistem demo yang sama).
+            c_a = CV kedatangan, c_e = CV waktu proses. Keduanya tak berdimensi.
+          </p>
+          <p className="mt-2">QT ≈ V × (ū/(1−ū)) × te</p>
+          <p className="mt-2 text-xs text-muted">Sehingga cycle time total:</p>
+          <p>CT ≈ te + QT = te × (1 + V × (ū/(1−ū)))</p>
+          <p className="text-xs text-muted mt-1">
+            Base ajar ū=0,80 · V=0,5 pada bottleneck rb = m/te = 2 (sistem demo yang sama).
           </p>
         </>
       }
-      reverse="Kalau lawannya: u turun atau V turun — QT mengecil, CT/te mendekati 1."
+      reverse="Kalau lawannya: ū turun atau V turun — QT mengecil, CT/te mendekati 1."
       onNext={onNext}
       nextLabel="Lanjut ke CT vs WIP"
     >

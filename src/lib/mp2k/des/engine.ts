@@ -15,9 +15,8 @@ import {
   panelKey,
   panelsForZone,
   stairKey,
-  c3StructureReady,
-  WAVE_PAIRS,
-  STAIR_COL,
+  panelJobDeps,
+  stairJobDeps,
   TOTALS,
 } from "../model";
 import { mulberry32, sampleProcessTime, sampleInterarrival } from "./rng";
@@ -56,6 +55,11 @@ export type DesParams = {
   conwip: number;
   panelLeadTime: number;
   panelBufferInitial: number;
+  /**
+   * paced: release clock at 85% of resource capacity (Dasar and the other levers).
+   * push: release as soon as precedence is satisfied, still capped by CONWIP.
+   */
+  releaseMode: "paced" | "push";
 };
 
 export const DEFAULT_DES_PARAMS: DesParams = {
@@ -73,6 +77,7 @@ export const DEFAULT_DES_PARAMS: DesParams = {
   conwip: 12,
   panelLeadTime: 3,
   panelBufferInitial: 4,
+  releaseMode: "paced",
 };
 
 export type JobKind = "column" | "beam" | "panel" | "stair";
@@ -108,9 +113,8 @@ export type Job = {
   releaseScheduled?: boolean;
   /** Last release attempt was refused because WIP was at CONWIP. */
   holdForConwip?: boolean;
-  /** Time the head-of-queue job waited for panel stock while the server was free. */
-  stockWait?: number;
-  stockWaitStart?: number;
+  /** Time the panel demand missed on-hand stock. Wait is outside the line. */
+  stockMissT?: number;
 };
 
 export type DesEventType =
@@ -168,6 +172,12 @@ export type DesMetrics = {
   avgStationCtByResource: Record<ResourceId, number>;
   thByResource: Record<ResourceId, number>;
   completedByResource: Record<ResourceId, number>;
+  /** Time-average panel on-hand. End-of-run stock is always 0 after the last demand. */
+  avgPanelOnHand: number;
+  /** Peak line WIP over the full run, not the downsampled trace. */
+  maxWip: number;
+  /** Mean wait from a missed panel demand until stock is allocated. 0 if never missed. */
+  avgPanelStockWait: number;
 };
 
 export type VisualPatch = {
@@ -286,12 +296,6 @@ function buildJobs(params: DesParams): Job[] {
       const n = panelsForZone(z as ZoneId, fl as Floor);
       for (let i = 0; i < n; i++) {
         const pk = panelKey(fl as Floor, z as ZoneId, i);
-        const colDeps: string[] = [];
-        for (let r = 0; r < COL_ROWS; r++) {
-          for (let c = 0; c < COL_COLS; c++) {
-            colDeps.push(`job-${columnKey(r, c)}-L${fl}`);
-          }
-        }
         jobs.push({
           id: `job-${pk}`,
           kind: "panel",
@@ -300,18 +304,13 @@ function buildJobs(params: DesParams): Job[] {
           elementKey: pk,
           floor: fl as Floor,
           zone: z as ZoneId,
-          deps: colDeps.slice(0, 6),
+          deps: panelJobDeps(fl as Floor, z as ZoneId),
           status: "pending",
         });
       }
     }
   }
 
-  // Stair L1
-  const stairDeps: string[] = [];
-  for (let r = 0; r < COL_ROWS; r++) {
-    stairDeps.push(`job-${columnKey(r, STAIR_COL)}-L1`);
-  }
   jobs.push({
     id: `job-${stairKey()}`,
     kind: "stair",
@@ -319,7 +318,7 @@ function buildJobs(params: DesParams): Job[] {
     te: params.teStair,
     elementKey: stairKey(),
     floor: 1,
-    deps: stairDeps.slice(0, 3),
+    deps: stairJobDeps(),
     status: "pending",
   });
 
@@ -360,6 +359,10 @@ export class DesEngine {
   /** integral of WIP over time for avg WIP (ready + running) */
   wipArea = 0;
   lastWipT = 0;
+  panelOnHandArea = 0;
+  maxWip = 0;
+  panelStockWaitSum = 0;
+  panelStockWaitCount = 0;
   ctSum = 0;
   ctCount = 0;
   ctSumBy: Record<ResourceId, number> = { column: 0, beam: 0, panel: 0, stair: 0 };
@@ -445,6 +448,7 @@ export class DesEngine {
       if (!job.filled && this.panelBuffer > 0) {
         this.panelBuffer--;
         job.filled = true;
+        this.recordStockWait(job);
       }
       return;
     }
@@ -457,7 +461,15 @@ export class DesEngine {
     } else {
       this.panelStockouts++;
       job.filled = false;
+      job.stockMissT = this.t;
     }
+  }
+
+  private recordStockWait(job: Job) {
+    if (job.stockMissT === undefined) return;
+    this.panelStockWaitSum += Math.max(0, this.t - job.stockMissT);
+    this.panelStockWaitCount++;
+    job.stockMissT = undefined;
   }
 
   /** Mean release gap so the offered load is RELEASE_U before CONWIP. */
@@ -505,7 +517,9 @@ export class DesEngine {
       if (job.kind === "panel" && !job.filled) {
         if (panelStockBlocked) continue;
         const clockDue =
-          this.panelDemandAttempts === 0 || this.t + 1e-8 >= this.nextReleaseAt.panel;
+          this.params.releaseMode === "push" ||
+          this.panelDemandAttempts === 0 ||
+          this.t + 1e-8 >= this.nextReleaseAt.panel;
         if (!clockDue) {
           this.armPanelWake(this.nextReleaseAt.panel);
           panelStockBlocked = true;
@@ -522,8 +536,11 @@ export class DesEngine {
 
       job.holdForConwip = false;
       job.releaseScheduled = true;
-      const tRel = Math.max(this.t, this.nextReleaseAt[job.resource]);
-      this.nextReleaseAt[job.resource] = tRel + this.releaseGap(job.resource);
+      const push = this.params.releaseMode === "push";
+      const tRel = push ? this.t : Math.max(this.t, this.nextReleaseAt[job.resource]);
+      if (!push) {
+        this.nextReleaseAt[job.resource] = tRel + this.releaseGap(job.resource);
+      }
       this.schedule({
         t: tRel,
         type: "RELEASE",
@@ -549,12 +566,14 @@ export class DesEngine {
     job.status = "ready";
     job.arrivalT = this.t;
     job.stationT = this.t;
-    job.stockWait = 0;
   }
 
   private markWip(t: number) {
+    const dt = Math.max(0, t - this.lastWipT);
     const w = this.currentWip();
-    this.wipArea += w * Math.max(0, t - this.lastWipT);
+    this.wipArea += w * dt;
+    this.panelOnHandArea += this.panelBuffer * dt;
+    this.maxWip = Math.max(this.maxWip, w);
     this.lastWipT = t;
   }
 
@@ -662,10 +681,6 @@ export class DesEngine {
         job.status = "done";
         const end = job.endT ?? this.t;
         const arrival = job.arrivalT ?? job.startT ?? end;
-        if (job.stockWaitStart !== undefined) {
-          job.stockWait = (job.stockWait ?? 0) + Math.max(0, end - job.stockWaitStart);
-          job.stockWaitStart = undefined;
-        }
         // Stock wait is outside the line (job stays pending until filled), so
         // system flow time and station flow time are the same quantity:
         // completion − release = resource queue + process.
@@ -784,6 +799,10 @@ export class DesEngine {
       avgStationCtByResource,
       thByResource,
       completedByResource: completedBy,
+      avgPanelOnHand: this.panelOnHandArea / T,
+      maxWip: this.maxWip,
+      avgPanelStockWait:
+        this.panelDemandAttempts > 0 ? this.panelStockWaitSum / this.panelDemandAttempts : 0,
     };
   }
 
@@ -820,7 +839,3 @@ export function desJobTotals() {
     all: TOTALS.columns * 2 + TOTALS.beams + TOTALS.panels + 1,
   };
 }
-
-// silence unused import warning for c3 if tree-shaken differently
-void c3StructureReady;
-void WAVE_PAIRS;

@@ -51,13 +51,13 @@ export const GLOSSARY: GlossaryEntry[] = [
     group: "tuas",
   },
   {
-    term: "ca",
+    term: "c_a",
     unit: "CV",
     def: "Koefisien variasi kedatangan / aliran antar job.",
     group: "tuas",
   },
   {
-    term: "ce",
+    term: "c_e",
     unit: "CV",
     def: "Koefisien variasi waktu proses.",
     group: "tuas",
@@ -65,13 +65,13 @@ export const GLOSSARY: GlossaryEntry[] = [
   {
     term: "V",
     unit: "—",
-    def: "Indeks variabilitas gabungan ≈ (ca² + ce²) / 2 pada model Kingman.",
+    def: "Indeks variabilitas gabungan V = (c_a² + c_e²) / 2 pada model Kingman.",
     group: "tuas",
   },
   {
     term: "CONWIP",
     unit: "job",
-    def: "Constant WIP — batas atas pekerjaan aktif di sistem (tuas inventory).",
+    def: "Constant WIP — batas atas pekerjaan aktif di sistem. Ini mekanisme Control, bukan tuas Inventory.",
     group: "tuas",
   },
   {
@@ -79,6 +79,42 @@ export const GLOSSARY: GlossaryEntry[] = [
     unit: "hari",
     def: "Lead time pasokan panel (far supply) hingga tiba di staging.",
     group: "tuas",
+  },
+  {
+    term: "rb",
+    unit: "job/hari",
+    def: "Bottleneck rate — laju stasiun tersempit, rb = m / te.",
+    group: "metrik",
+  },
+  {
+    term: "T0",
+    unit: "hari",
+    def: "Raw process time — waktu proses tanpa antrian. Pada sistem demo, T0 = te × stations.",
+    group: "metrik",
+  },
+  {
+    term: "W0",
+    unit: "job",
+    def: "Critical WIP = rb × T0. WIP terkecil agar TH penuh dan CT = T0 tanpa variabilitas.",
+    group: "metrik",
+  },
+  {
+    term: "Wopt",
+    unit: "job",
+    def: "WIP praktis dengan variabilitas, ≈ W0 (1 + √V).",
+    group: "metrik",
+  },
+  {
+    term: "S",
+    unit: "panel",
+    def: "Base-stock — level pesan-sampai. Di DES, S = buffer awal panel.",
+    group: "tuas",
+  },
+  {
+    term: "Ī",
+    unit: "panel",
+    def: "Rata-rata on-hand — stok panel yang benar-benar ada, dirata-ratakan terhadap waktu. Bukan stok di akhir run.",
+    group: "metrik",
   },
   {
     term: "Little",

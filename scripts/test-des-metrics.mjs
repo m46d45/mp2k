@@ -151,10 +151,14 @@ try {
     };
     const qD = queue(dasar.eng);
     const qH = queue(high.eng);
-    assert.ok(qH > qD * 3, `queue ${qH} vs ${qD}`);
+    assert.ok(qH > qD * 2.5, `queue ${qH} vs ${qD}`);
     assert.ok(
-      high.m.avgCtByResource.column > dasar.m.avgCtByResource.column * 1.4,
-      "column station CT should move with V",
+      high.m.avgStationCtByResource.beam > dasar.m.avgStationCtByResource.beam * 1.4,
+      "beam station CT should move with V",
+    );
+    assert.ok(
+      high.m.avgStationCtByResource.panel > dasar.m.avgStationCtByResource.panel * 1.4,
+      "panel station CT should move with V",
     );
   });
 
@@ -191,13 +195,38 @@ try {
     const cap = runs.get("cap_longgar").m;
     const tight = runs.get("conwip_ketat").m;
     const free = runs.get("wip_bebas").m;
-    assert.ok(inv.fillRate < 0.05 && inv.fillRate < dasar.fillRate);
-    assert.ok(inv.simTime > dasar.simTime * 2);
+    assert.ok(inv.fillRate < 0.15 && inv.fillRate < dasar.fillRate);
+    assert.ok(inv.simTime > dasar.simTime * 1.8);
+    assert.ok(Math.abs(inv.avgCt - dasar.avgCt) / dasar.avgCt < 0.2, "inventory lever should not be read from system CT");
+    assert.ok(inv.avgPanelOnHand < dasar.avgPanelOnHand);
     assert.ok(cap.avgCt < dasar.avgCt);
-    assert.ok(tight.avgWip <= 4.02);
-    assert.ok(tight.th < dasar.th);
-    assert.ok(Math.abs(free.th - dasar.th) < 1e-9);
-    assert.ok(Math.abs(free.avgCt - dasar.avgCt) < 1e-9);
+    assert.ok(tight.maxWip <= 4.02);
+    assert.ok(free.avgWip > dasar.avgWip * 1.8, `push WIP ${free.avgWip} vs ${dasar.avgWip}`);
+    assert.ok(free.avgCt > dasar.avgCt * 1.5, `push CT ${free.avgCt} vs ${dasar.avgCt}`);
+    assert.ok(free.maxWip > dasar.maxWip);
+  });
+
+  check("panel waits for its bay beams and the stair waits for C3 structure", () => {
+    const { eng } = runs.get("dasar");
+    for (const job of eng.jobs) {
+      if (job.kind !== "panel" && job.kind !== "stair") continue;
+      for (const dep of job.deps) {
+        const pred = eng.jobs.find((j) => j.id === dep);
+        assert.ok(pred, dep);
+        assert.ok((pred.endT ?? Infinity) <= (job.arrivalT ?? -1) + 1e-6, `${job.id} before ${dep}`);
+      }
+      if (job.kind === "panel") {
+        assert.ok(job.deps.length === 4, job.id);
+        assert.ok(job.deps.every((d) => d.startsWith("job-b-")), job.id);
+      }
+    }
+  });
+
+  check("time-average panel on-hand is recorded and is not the end stock", () => {
+    const { eng, m } = runs.get("dasar");
+    assert.equal(eng.panelBuffer, 0);
+    assert.ok(m.avgPanelOnHand > 0.2, `on-hand ${m.avgPanelOnHand}`);
+    assert.ok(m.maxWip >= 9);
   });
 
   check("verify:des ranges contain the seed-42 runs", () => {

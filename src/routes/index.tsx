@@ -24,7 +24,7 @@ import {
 } from "@/lib/mp2k/nav";
 import { loadCaseMode, saveCaseMode, type CaseMode } from "@/lib/mp2k/persist";
 import { useMp2k } from "@/lib/mp2k/store";
-import { DES_PRESETS, type DesPresetId } from "@/lib/mp2k/des/presets";
+import { DES_PRESETS, matchPresetId, type DesPresetId } from "@/lib/mp2k/des/presets";
 import { BookOpen, Box, Calculator, ArrowRight, ScrollText, BarChart3, ClipboardList } from "lucide-react";
 
 export const Route = createFileRoute("/")({
@@ -78,10 +78,7 @@ function Mp2kApp() {
   const [hydrated, setHydrated] = useState(false);
   const setDesParams = useMp2k((s) => s.setDesParams);
   const desParams = useMp2k((s) => s.desParams);
-  const activePreset = DES_PRESETS.find((p) => {
-    const keys = Object.keys(p.params) as (keyof typeof p.params)[];
-    return keys.every((k) => Math.abs(Number(desParams[k]) - Number(p.params[k])) < 1e-6);
-  })?.id;
+  const activePreset = DES_PRESETS.find((p) => matchPresetId(desParams) === p.id)?.id;
 
   // Apply deep link after mount (avoid SSR hydration mismatch)
   useEffect(() => {

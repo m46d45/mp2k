@@ -133,7 +133,7 @@ export function DesLeversPanel() {
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-sm">Inventory</CardTitle>
-            <CardDescription>CONWIP · lead time L · buffer awal = base-stock S</CardDescription>
+            <CardDescription>Lead time L · buffer awal = base-stock S. CONWIP adalah Control.</CardDescription>
           </CardHeader>
           <CardContent className="grid grid-cols-3 gap-2">
             <Num label="CONWIP" value={p.conwip} min={1} max={40} step={1} onChange={(v) => setDesParams({ conwip: v })} />

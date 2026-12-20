@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { DES_PRESETS } from "@/lib/mp2k/des/presets";
-import { PRESET_EXPECTED } from "@/lib/mp2k/des/expected-ranges";
 import {
   EMPTY_WORKSHEET,
   loadWorksheet,
@@ -133,7 +132,6 @@ export function WorksheetPanel({ onOpenSim, onBack }: Props) {
 
       <div className="space-y-4">
         {DES_PRESETS.map((p) => {
-          const hint = PRESET_EXPECTED[p.id];
           return (
             <Card key={p.id}>
               <CardHeader className="pb-2">
@@ -152,11 +150,6 @@ export function WorksheetPanel({ onOpenSim, onBack }: Props) {
                 </div>
               </CardHeader>
               <CardContent className="space-y-2">
-                <p className="text-[11px] text-faint leading-relaxed">
-                  Petunjuk dosen (rentang tipikal seed 42): TH {hint.th[0]}–{hint.th[1]}, CT{" "}
-                  {hint.ct[0]}–{hint.ct[1]}, WIP {hint.wip[0]}–{hint.wip[1]}, FR{" "}
-                  {(hint.fr[0] * 100).toFixed(0)}–{(hint.fr[1] * 100).toFixed(0)}%. {hint.note}
-                </p>
                 <textarea
                   className="min-h-24 w-full rounded-[var(--radius-sm)] border border-border bg-bg px-3 py-2 text-sm text-fg outline-none focus:border-fg"
                   placeholder="Catat TH, CT, WIP, FR, ū dan observasi Anda…"

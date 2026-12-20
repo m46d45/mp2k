@@ -122,6 +122,31 @@ export function stairKey(): string {
   return "stair-L1-to-L2";
 }
 
+/** Job ids the stair waits on: C3 columns and the beams on the C3 axis, L1 and L2. */
+export function stairJobDeps(): string[] {
+  const deps: string[] = [];
+  for (const fl of [1, 2] as Floor[]) {
+    for (let r = 0; r < COL_ROWS; r++) {
+      deps.push(`job-${columnKey(r, STAIR_COL)}-L${fl}`);
+    }
+    for (let r = 0; r < COL_ROWS; r++) {
+      const left = beamKey(fl, columnKey(r, STAIR_COL - 1), columnKey(r, STAIR_COL));
+      const right = beamKey(fl, columnKey(r, STAIR_COL), columnKey(r, STAIR_COL + 1));
+      deps.push(`job-${left}`, `job-${right}`);
+    }
+    for (let r = 0; r < COL_ROWS - 1; r++) {
+      const v = beamKey(fl, columnKey(r, STAIR_COL), columnKey(r + 1, STAIR_COL));
+      deps.push(`job-${v}`);
+    }
+  }
+  return deps;
+}
+
+/** Panel job ids wait on the four beams of their own bay. */
+export function panelJobDeps(floor: Floor, z: ZoneId): string[] {
+  return zoneBeamKeys(floor, z).map((bk) => `job-${bk}`);
+}
+
 /**
  * Syarat tangga L1→L2: kolom C3 (3 baris) s/d story 2,
  * balok di sumbu C3 pada L1 dan L2 terpasang (landing L2 siap).

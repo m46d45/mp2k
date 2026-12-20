@@ -7,6 +7,7 @@ import {
   controlChart,
   formatNum,
 } from "@/lib/mp2k/intro-lessons";
+import { sampleCurve } from "@/lib/mp2k/chart-style";
 import { cn } from "@/lib/utils";
 import { Check } from "lucide-react";
 import {
@@ -36,8 +37,8 @@ export function CaseConwipPanel() {
 
   const chart = useMemo(() => controlChart(conwip), [conwip]);
   const { meta, series } = chart;
-  const thAt = conwip <= meta.W_min ? conwip / meta.T0 : meta.TH_max;
-  const ctAt = conwip <= 1e-9 ? meta.T0 : conwip / Math.max(thAt, 1e-9);
+  const thAt = sampleCurve(series, Math.min(conwip, meta.wipMax), "thVar");
+  const ctAt = sampleCurve(series, Math.min(conwip, meta.wipMax), "ctVar");
 
   return (
     <div className="space-y-6">
@@ -128,9 +129,9 @@ export function CaseConwipPanel() {
               <Line yAxisId="ct" type="monotone" dataKey="ctBest" name="CT best" stroke="#d1d5db" strokeDasharray="4 3" strokeWidth={1.25} dot={false} isAnimationActive={false} />
               <Line yAxisId="ct" type="monotone" dataKey="ctVar" name="CT +var" stroke="#f59e0b" strokeWidth={2} dot={false} isAnimationActive={false} />
               <ReferenceLine yAxisId="th" x={meta.W_min} stroke={DEMO_COLORS.W0} strokeDasharray="4 3" label={{ value: "W0", position: "top", fill: DEMO_COLORS.W0, fontSize: 11 }} />
-              <ReferenceLine yAxisId="th" x={meta.W_opt} stroke={DEMO_COLORS.Wopt} strokeDasharray="2 2" label={{ value: "Wopt", position: "insideTopRight", fill: DEMO_COLORS.Wopt, fontSize: 10 }} />
-              <ReferenceLine yAxisId="th" x={conwip} stroke={ORANGE} strokeWidth={2} label={{ value: "CONWIP", position: "insideTopLeft", fill: ORANGE, fontSize: 11 }} />
-              <ReferenceDot yAxisId="th" x={Math.min(conwip, meta.wipMax)} y={Math.min(thAt, meta.TH_max)} r={7} fill={ORANGE} stroke="#fff" strokeWidth={2} />
+              <ReferenceLine yAxisId="th" x={meta.W_opt} stroke={DEMO_COLORS.Wopt} strokeDasharray="2 2" label={{ value: "Wopt", position: "insideTopLeft", fill: DEMO_COLORS.Wopt, fontSize: 10 }} />
+              <ReferenceLine yAxisId="th" x={conwip} stroke={ORANGE} strokeWidth={2} label={{ value: "CONWIP", position: Math.abs(conwip - meta.W_opt) < 0.6 ? "insideBottomRight" : "insideTopRight", fill: ORANGE, fontSize: 11 }} />
+              <ReferenceDot yAxisId="th" x={Math.min(conwip, meta.wipMax)} y={thAt} r={7} fill={ORANGE} stroke="#fff" strokeWidth={2} />
             </ComposedChart>
           </ResponsiveContainer>
         </div>

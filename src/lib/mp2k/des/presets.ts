@@ -33,8 +33,8 @@ export const DES_PRESETS: DesPreset[] = [
     label: "Dasar",
     short: "Titik acuan seimbang",
     lever: "baseline",
-    question: "Catat TH, CT rata-rata, WIP rata-rata, dan fill rate panel sebagai titik acuan.",
-    hint: "Jalankan Run all, lalu bandingkan skenario lain ke angka ini.",
+    question: "Catat TH, CT, WIP, T, fill rate, dan rata-rata stok panel sebagai titik acuan.",
+    hint: "Dasar memakai jam rilis 85% kapasitas dan CONWIP=12. FR Dasar tidak mendekati 95%: S=4 masih di bawah demand selama lead time. Bandingkan skenario lain ke angka ini, dan lihat T serta stok — CT sistem hampir tidak memuat tunggu stok.",
     params: { ...DEFAULT_DES_PARAMS },
   },
   {
@@ -42,8 +42,8 @@ export const DES_PRESETS: DesPreset[] = [
     label: "Variability tinggi",
     short: "ce & ca naik",
     lever: "variability",
-    question: "Naikkan variability: apa yang terjadi pada CT rata-rata dibanding Dasar? TH naik atau turun?",
-    hint: "Kingman: CT membengkak saat utilisasi × V tinggi — lihat juga utilisasi resource.",
+    question: "Naikkan variability: apa yang terjadi pada CT dibanding Dasar? Apakah FR pada satu seed selalu turun?",
+    hint: "Kingman: komponen antrian CT membengkak saat V naik. FR satu seed bisa bergerak berlawanan arah karena lead time acak — catat FR, jangan hanya CT.",
     params: {
       ...DEFAULT_DES_PARAMS,
       ca: 1.0,
@@ -54,15 +54,13 @@ export const DES_PRESETS: DesPreset[] = [
   {
     id: "inv_ketat",
     label: "Inventory ketat",
-    short: "CONWIP & buffer rendah",
+    short: "Hanya buffer S diketatkan",
     lever: "inventory",
-    question: "CONWIP dan buffer panel diperketat: fill rate dan stockout berubah bagaimana? WIP rata-rata?",
-    hint: "Inventory tuas: buffer kurang → stockout / FR turun; CONWIP ketat → WIP turun, bisa tekan TH.",
+    question: "Hanya buffer awal S diturunkan (4 → 1). Apa yang terjadi pada FR, T, dan rata-rata stok? Apakah CT sistem ikut anjlok?",
+    hint: "Satu tuas Inventory: S saja. CONWIP, L, kapasitas, dan variability tetap seperti Dasar. Tunggu stok ada di luar garis, jadi CT hampir diam; dampaknya terlihat di FR, T, dan rata-rata on-hand.",
     params: {
       ...DEFAULT_DES_PARAMS,
-      conwip: 5,
       panelBufferInitial: 1,
-      panelLeadTime: 5,
       seed: 42,
     },
   },
@@ -71,8 +69,8 @@ export const DES_PRESETS: DesPreset[] = [
     label: "Capacity longgar",
     short: "m naik, te turun",
     lever: "capacity",
-    question: "Capacity ditambah: T (sim time) dan TH berubah ke arah mana dibanding Dasar? Utilisasi turun?",
-    hint: "Capacity tuas: lebih banyak resource / te lebih pendek → biasanya T turun, utilisasi per resource lebih rendah.",
+    question: "Capacity ditambah: T dan TH berubah ke arah mana? Mengapa FR bisa turun padahal S tetap?",
+    hint: "Kapasitas panel naik, jadi laju permintaan panel yang ditawarkan jam rilis ikut naik. S tetap, sehingga FR base-stock bisa turun. Itu efek Inventory yang tertinggal, bukan bukti bahwa kapasitas merusak layanan.",
     params: {
       ...DEFAULT_DES_PARAMS,
       mColumn: 3,
@@ -87,27 +85,28 @@ export const DES_PRESETS: DesPreset[] = [
   {
     id: "wip_bebas",
     label: "WIP bebas",
-    short: "Tanpa plafon CONWIP",
+    short: "Rilis push, CONWIP longgar",
     lever: "control",
     question:
-      "CONWIP dimatikan (40): sejauh mana WIP naik di jejak waktu? Apa yang membatasi — resource atau Control?",
+      "Rilis push (tanpa jam 85%) dan CONWIP=40: apakah WIP dan CT naik dibanding Dasar? Apa yang masih menahan — resource, precedence, atau Control?",
     hint:
-      "Acuan teori: W0 = rb×T0 = 2×4 = 8; Wopt ≈ W0(1+√V) ≈ 14. CONWIP=40 ≫ Wopt → plafon Control praktis off; batas yang tersisa ≈ kapasitas resource.",
+      "WIP bebas di sini adalah pembanding push: job masuk garis segera setelah precedence, tanpa jarak jam rilis. CONWIP=40 hanya plafon longgar. Dasar tetap paced. Angka W0=8 adalah sistem demo Pengenalan, bukan stasiun bottleneck DES.",
     params: {
       ...DEFAULT_DES_PARAMS,
       conwip: 40,
+      releaseMode: "push",
       seed: 42,
     },
   },
   {
     id: "conwip_ketat",
     label: "CONWIP ketat",
-    short: "Plafon di bawah W0",
+    short: "Plafon CONWIP mengikat",
     lever: "control",
     question:
-      "CONWIP=4 (di bawah W0=8): apakah jejak WIP mendatar di 4? TH/CT dibanding WIP bebas bagaimana?",
+      "CONWIP=4: apakah jejak WIP mendatar di 4? TH dan T dibanding Dasar dan WIP bebas bagaimana?",
     hint:
-      "W0 = rb×T0 = 8; Wopt ≈ 14. CONWIP=4 di bawah W0 → sistem lapar (TH tertekan, CT dekat T0). Bandingkan garis oranye CONWIP di grafik WIP over Time.",
+      "CONWIP=4 mengikat pada garis DES (WIP alami Dasar bisa mencapai sekitar 9). W0=8 adalah acuan sistem demo Pengenalan, bukan WIP kritis stasiun bottleneck DES. Bandingkan garis oranye CONWIP di jejak waktu.",
     params: {
       ...DEFAULT_DES_PARAMS,
       conwip: 4,
@@ -130,5 +129,8 @@ export function matchPresetId(params: DesParams): DesPresetId | null {
 
 function paramsClose(a: DesParams, b: DesParams): boolean {
   const keys = Object.keys(b) as (keyof DesParams)[];
-  return keys.every((k) => Math.abs(Number(a[k]) - Number(b[k])) < 1e-6);
+  return keys.every((k) => {
+    if (typeof b[k] === "string" || typeof a[k] === "string") return a[k] === b[k];
+    return Math.abs(Number(a[k]) - Number(b[k])) < 1e-6;
+  });
 }

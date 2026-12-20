@@ -11,6 +11,9 @@ import {
   KINGMAN_V_LEVELS,
 } from "@/lib/mp2k/ops-science";
 import { DES_METRIC_COLORS } from "@/lib/mp2k/des/operating-point";
+import { seedAnalyticsFromDes, operatingZoneNote } from "@/lib/mp2k/des/analytics-map";
+import { CURVE_SERIES, THEORY_POINT, axisTicks, niceCeil } from "@/lib/mp2k/chart-style";
+import { useMp2k } from "@/lib/mp2k/store";
 import { DesOperatingStrip, useDesOperatingPoint } from "@/components/mp2k/des-operating-strip";
 import { LabExportBar } from "@/components/mp2k/lab-export";
 import { cn } from "@/lib/utils";
@@ -45,6 +48,7 @@ const MUTED = "#6b7280";
 
 export function OpsPanel() {
   const desPoint = useDesOperatingPoint();
+  const desMetrics = useMp2k((s) => s.desMetrics);
   const [ops, setOps] = useState<OpParams[]>(() => DEFAULT_OPS.map((o) => ({ ...o })));
   const [opId, setOpId] = useState<OpId>("system");
   const [calcTab, setCalcTab] = useState<CalcTab>("little");
@@ -73,29 +77,14 @@ export function OpsPanel() {
   }
 
   function applyDesSeed() {
-    if (!desPoint.ready) return null;
-    const p = desPoint.params;
-    const nextOps = DEFAULT_OPS.map((o) =>
-      o.id === "system"
-        ? {
-            ...o,
-            te: desPoint.teBot,
-            th: Math.max(desPoint.th, 0.01),
-            m: desPoint.mBot,
-            stations: 3,
-            ca: p.ca,
-            ce: p.ce,
-            demandCv: Math.max(p.ca, p.ce, 0.2),
-            leadTime: p.panelLeadTime,
-            conwip: p.conwip,
-            serviceLevel: 0.95,
-          }
-        : { ...o },
-    );
+    if (!desPoint.ready || !desMetrics) return null;
+    const seeded = seedAnalyticsFromDes(desPoint.params, desMetrics, desPoint.complete);
+    if (!seeded) return null;
+    const nextOps = DEFAULT_OPS.map((o) => (o.id === "system" ? { ...seeded.systemOp } : { ...o }));
     const override = {
-      wip: String(Number(desPoint.wip.toFixed(3))),
-      th: String(Number(desPoint.th.toFixed(3))),
-      ct: String(Number(desPoint.ct.toFixed(3))),
+      wip: String(Number(seeded.little.wip.toFixed(3))),
+      th: String(Number(seeded.little.th.toFixed(3))),
+      ct: String(Number(seeded.little.ct.toFixed(3))),
     };
     return { nextOps, override, systemOp: nextOps.find((o) => o.id === "system")! };
   }
@@ -201,20 +190,21 @@ export function OpsPanel() {
             <Badge variant="default">{op.mode}</Badge>
             {dirty ? <Badge variant="warn">belum dihitung</Badge> : <Badge variant="success">sudah dihitung</Badge>}
           </div>
-          <CardDescription>te · stations · TH · m · ca/ce · CONWIP — selaraskan dengan DES</CardDescription>
+          <CardDescription>te · stations · TH stasiun · m · c_a/c_e · S · CONWIP — selaraskan dengan DES</CardDescription>
         </CardHeader>
         <CardContent>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
             <NumField label="te bottleneck" unit="TH_max=m/te" value={op.te} min={0.01} step={0.05} onChange={(v) => updateOp({ te: v })} />
             <NumField label="stations" unit="T0=te×stations" value={op.stations} min={1} step={1} integer onChange={(v) => updateOp({ stations: v })} />
-            <NumField label="TH demand" unit="unit/hari" value={op.th} min={0} step={0.05} onChange={(v) => updateOp({ th: v })} />
+            <NumField label="TH stasiun" unit="job/hari" value={Number(op.th.toFixed(3))} min={0} step={0.05} onChange={(v) => updateOp({ th: v })} />
             <NumField label="m resource" unit="paralel" value={op.m} min={1} step={1} integer onChange={(v) => updateOp({ m: v })} />
-            <NumField label="CONWIP" unit="0=auto W_opt" value={op.conwip} min={0} step={0.5} onChange={(v) => updateOp({ conwip: v })} />
-            <NumField label="ca" unit="CV kedatangan" value={op.ca} min={0} step={0.05} onChange={(v) => updateOp({ ca: v })} />
-            <NumField label="ce" unit="CV proses" value={op.ce} min={0} step={0.05} onChange={(v) => updateOp({ ce: v })} />
+            <NumField label="CONWIP" unit="0=auto Wopt" value={op.conwip} min={0} step={0.5} onChange={(v) => updateOp({ conwip: v })} />
+            <NumField label="c_a" unit="CV kedatangan" value={op.ca} min={0} step={0.05} onChange={(v) => updateOp({ ca: v })} />
+            <NumField label="c_e" unit="CV proses" value={op.ce} min={0} step={0.05} onChange={(v) => updateOp({ ce: v })} />
             <NumField label="CV demand" unit="inventory" value={op.demandCv} min={0} step={0.05} onChange={(v) => updateOp({ demandCv: v })} />
             <NumField label="Lead time L" unit="hari" value={op.leadTime} min={0.1} step={0.5} onChange={(v) => updateOp({ leadTime: v })} />
-            <NumField label="Service level" unit="Type I" value={op.serviceLevel} min={0.5} max={0.999} step={0.01} onChange={(v) => updateOp({ serviceLevel: v })} />
+            <NumField label="Base-stock S" unit="panel" value={op.baseStock} min={0} step={1} integer onChange={(v) => updateOp({ baseStock: v })} />
+            <NumField label="λ panel" unit="job/hari" value={Number(op.panelDemandRate.toFixed(3))} min={0} step={0.05} onChange={(v) => updateOp({ panelDemandRate: v })} />
           </div>
         </CardContent>
       </Card>
@@ -268,42 +258,62 @@ type DesPt = ReturnType<typeof useDesOperatingPoint>;
 
 function LittleChart({ snap, desPoint }: { snap: CalcSnapshot; desPoint: DesPt }) {
   const { little, wipThCt } = snap;
-  const { meta, point, series, note } = wipThCt;
+  const { meta, point, series } = wipThCt;
+  const wipMax = niceCeil(meta.wipMax, 2);
+  const wipLittle = little.th * little.ct;
+  const note = desPoint.ready
+    ? operatingZoneNote({
+        wip: desPoint.wip,
+        maxWip: desPoint.maxWip,
+        conwip: desPoint.params.conwip,
+        w0: meta.W_min,
+        wOpt: meta.W_opt,
+      })
+    : wipThCt.note;
   return (
     <div className="space-y-3">
       <p className="rounded-[var(--radius-sm)] border border-border bg-elevated/60 px-3 py-2 text-sm text-muted">{note}</p>
-      <div className="grid gap-3 sm:grid-cols-3 font-mono text-xs">
-        <div>WIP={formatNum(little.wip)}</div>
+      <div className="grid gap-3 sm:grid-cols-4 font-mono text-xs">
+        <div>WIP DES={formatNum(little.wip)}</div>
         <div>TH={formatNum(little.th)}</div>
         <div>CT={formatNum(little.ct)}</div>
+        <div>TH×CT={formatNum(wipLittle)} · Δ={formatNum(little.wip - wipLittle)}</div>
       </div>
+      <p className="text-xs text-muted leading-relaxed">
+        Little diuji pada angka DES: WIP empiris dibandingkan dengan TH × CT. Kurva memakai stasiun bottleneck
+        (T0={formatNum(meta.T0)}, rb={formatNum(meta.TH_max)}, W0={formatNum(meta.W_min)}, Wopt≈{formatNum(meta.W_opt)}).
+        Sistem demo Pengenalan tetap W0=8.
+      </p>
       <div className="h-[360px] w-full">
         <ResponsiveContainer width="100%" height={360}>
-          <ComposedChart data={series} margin={{ top: 20, right: 40, left: 10, bottom: 24 }}>
+          <ComposedChart data={series} margin={{ top: 28, right: 40, left: 10, bottom: 24 }}>
             <CartesianGrid stroke={GRID} strokeDasharray="3 3" />
-            <XAxis dataKey="wip" type="number" domain={[0, meta.wipMax]} tick={{ fill: MUTED, fontSize: 11 }} label={{ value: "WIP", position: "insideBottom", offset: -10, fill: MUTED, fontSize: 12 }} />
-            <YAxis yAxisId="th" tick={{ fill: DES_METRIC_COLORS.th, fontSize: 11 }} domain={[0, "auto"]} />
-            <YAxis yAxisId="ct" orientation="right" tick={{ fill: DES_METRIC_COLORS.ct, fontSize: 11 }} domain={[0, "auto"]} />
-            <Tooltip />
+            <XAxis dataKey="wip" type="number" domain={[0, wipMax]} ticks={axisTicks(wipMax)} tickFormatter={(v) => formatNum(v)} tick={{ fill: MUTED, fontSize: 11 }} label={{ value: "WIP", position: "insideBottom", offset: -10, fill: MUTED, fontSize: 12 }} />
+            <YAxis yAxisId="th" tick={{ fill: DES_METRIC_COLORS.th, fontSize: 11 }} domain={[0, "auto"]} tickFormatter={(v) => formatNum(v)} label={{ value: "TH", angle: -90, position: "insideLeft", fill: DES_METRIC_COLORS.th, fontSize: 11 }} />
+            <YAxis yAxisId="ct" orientation="right" tick={{ fill: DES_METRIC_COLORS.ct, fontSize: 11 }} domain={[0, "auto"]} tickFormatter={(v) => formatNum(v)} label={{ value: "CT", angle: 90, position: "insideRight", fill: DES_METRIC_COLORS.ct, fontSize: 11 }} />
+            <Tooltip formatter={(v: number, name: string) => [formatNum(v), name]} labelFormatter={(w) => `WIP ${formatNum(Number(w))}`} />
             <Legend verticalAlign="top" height={36} wrapperStyle={{ fontSize: 11 }} />
-            <ReferenceLine yAxisId="th" x={meta.W_min} stroke="#16a34a" strokeWidth={1.5} />
-            <ReferenceLine yAxisId="th" x={meta.W_opt} stroke="#ca8a04" strokeDasharray="4 3" />
-            <ReferenceLine yAxisId="th" x={meta.CONWIP} stroke={DES_METRIC_COLORS.wip} strokeWidth={2} />
-            <Line yAxisId="th" type="monotone" dataKey="thBest" name="TH batas" stroke="#93c5fd" strokeWidth={2} dot={false} isAnimationActive={false} />
-            <Line yAxisId="th" type="monotone" dataKey="thVar" name="TH aktual" stroke={DES_METRIC_COLORS.th} strokeWidth={2.5} dot={false} isAnimationActive={false} />
-            <Line yAxisId="ct" type="monotone" dataKey="ctBest" name="CT batas" stroke="#fca5a5" strokeWidth={1.75} dot={false} isAnimationActive={false} />
-            <Line yAxisId="ct" type="monotone" dataKey="ctVar" name="CT aktual" stroke={DES_METRIC_COLORS.ct} strokeWidth={2.5} strokeDasharray="7 4" dot={false} isAnimationActive={false} />
-            <ReferenceDot yAxisId="th" x={point.wip} y={point.th} r={6} fill={DES_METRIC_COLORS.th} stroke="#fff" strokeWidth={2} />
-            <ReferenceDot yAxisId="ct" x={point.wip} y={point.ct} r={6} fill={DES_METRIC_COLORS.ct} stroke="#fff" strokeWidth={2} />
+            <ReferenceLine yAxisId="th" x={meta.W_min} stroke="#16a34a" strokeWidth={1.5} label={{ value: "W0", position: "top", fill: "#16a34a", fontSize: 11 }} />
+            <ReferenceLine yAxisId="th" x={meta.W_opt} stroke="#ca8a04" strokeDasharray="4 3" label={{ value: "Wopt", position: "insideTopLeft", fill: "#ca8a04", fontSize: 10 }} />
+            <ReferenceLine yAxisId="th" x={meta.CONWIP} stroke={DES_METRIC_COLORS.wip} strokeWidth={2} label={{ value: "CONWIP", position: "insideTopRight", fill: DES_METRIC_COLORS.wip, fontSize: 11 }} />
+            <ReferenceLine yAxisId="th" y={meta.TH_max} stroke="#16a34a" strokeDasharray="3 3" label={{ value: "rb", position: "insideLeft", fill: "#16a34a", fontSize: 10 }} />
+            <ReferenceLine yAxisId="ct" y={meta.T0} stroke="#64748b" strokeDasharray="3 3" label={{ value: "T0", position: "insideLeft", fill: "#64748b", fontSize: 10 }} />
+            <Line yAxisId="th" type="monotone" dataKey="thBest" name={CURVE_SERIES.thBest.name} stroke={CURVE_SERIES.thBest.color} strokeDasharray={CURVE_SERIES.thBest.dash} strokeWidth={CURVE_SERIES.thBest.width} dot={false} isAnimationActive={false} />
+            <Line yAxisId="th" type="monotone" dataKey="thVar" name={CURVE_SERIES.thVar.name} stroke={CURVE_SERIES.thVar.color} strokeWidth={CURVE_SERIES.thVar.width} dot={false} isAnimationActive={false} />
+            <Line yAxisId="ct" type="monotone" dataKey="ctBest" name={CURVE_SERIES.ctBest.name} stroke={CURVE_SERIES.ctBest.color} strokeDasharray={CURVE_SERIES.ctBest.dash} strokeWidth={CURVE_SERIES.ctBest.width} dot={false} isAnimationActive={false} />
+            <Line yAxisId="ct" type="monotone" dataKey="ctVar" name={CURVE_SERIES.ctVar.name} stroke={CURVE_SERIES.ctVar.color} strokeWidth={CURVE_SERIES.ctVar.width} dot={false} isAnimationActive={false} />
+            <ReferenceDot yAxisId="th" x={point.wip} y={point.th} r={6} fill={THEORY_POINT} stroke="#fff" strokeWidth={2} />
+            <ReferenceDot yAxisId="ct" x={point.wip} y={point.ct} r={6} fill={THEORY_POINT} stroke="#fff" strokeWidth={2} />
             {desPoint.ready ? (
               <>
-                <ReferenceDot yAxisId="th" x={Math.min(meta.wipMax, Math.max(0, desPoint.wip))} y={desPoint.th} r={7} fill={DES_METRIC_COLORS.des} stroke="#fff" strokeWidth={2} />
-                <ReferenceDot yAxisId="ct" x={Math.min(meta.wipMax, Math.max(0, desPoint.wip))} y={desPoint.ct} r={7} fill={DES_METRIC_COLORS.des} stroke="#fff" strokeWidth={2} />
+                <ReferenceDot yAxisId="th" x={Math.min(wipMax, Math.max(0, desPoint.wip))} y={desPoint.th} r={7} fill={DES_METRIC_COLORS.des} stroke="#fff" strokeWidth={2} />
+                <ReferenceDot yAxisId="ct" x={Math.min(wipMax, Math.max(0, desPoint.wip))} y={desPoint.ct} r={7} fill={DES_METRIC_COLORS.des} stroke="#fff" strokeWidth={2} />
               </>
             ) : null}
           </ComposedChart>
         </ResponsiveContainer>
       </div>
+      <p className="text-xs text-muted">Titik hitam = teori. Titik oranye = DES. Garis rb dan T0 adalah batas kapasitas dan waktu proses mentah stasiun bottleneck.</p>
     </div>
   );
 }
@@ -326,7 +336,7 @@ function KingmanChart({ snap, desPoint }: { snap: CalcSnapshot; desPoint: DesPt 
             {KINGMAN_V_LEVELS.map((lv) => (
               <Line key={lv.key} type="monotone" dataKey={lv.key} name={lv.label} stroke={lv.color} strokeWidth={lv.v === 0 ? 1.5 : 2.25} strokeDasharray={lv.v === 0 ? "6 4" : undefined} dot={false} connectNulls={false} isAnimationActive={false} />
             ))}
-            <ReferenceDot x={kingmanChart.point.u} y={kingmanChart.point.ctRatio} r={7} fill="#111" stroke="#fff" strokeWidth={2} />
+            <ReferenceDot x={kingmanChart.point.u} y={kingmanChart.point.ctRatio} r={7} fill={THEORY_POINT} stroke="#fff" strokeWidth={2} />
             {desPoint.ready ? (
               <ReferenceDot x={Math.min(0.99, Math.max(0.01, desPoint.utilBot))} y={Math.min(kingmanChart.yMax, Math.max(1, desPoint.ctRatioBot))} r={7} fill={DES_METRIC_COLORS.des} stroke="#fff" strokeWidth={2} />
             ) : null}
@@ -338,23 +348,30 @@ function KingmanChart({ snap, desPoint }: { snap: CalcSnapshot; desPoint: DesPt 
 }
 
 function InventoryChart({ snap, desPoint }: { snap: CalcSnapshot; desPoint: DesPt }) {
-  const { inv, invChart } = snap;
-  const plotData = invChart.series.filter((p) => p.fr >= 70);
+  const { inv, invChart, op } = snap;
+  const yMax = niceCeil(Math.max(invChart.yMax, desPoint.invProxy, 4), 2);
   return (
     <div className="space-y-3">
-      <p className="font-mono text-xs text-muted">FR teori={formatPct(inv.fillRate)} · Ī={formatNum(inv.avgInventory)}</p>
+      <p className="font-mono text-xs text-muted">
+        FR teori={formatPct(inv.fillRate)} · S={formatNum(op.baseStock)} · Ī teori={invChart.point.inv < 0.01 ? "<0.01" : formatNum(invChart.point.inv)}
+        {desPoint.ready ? ` · Ī DES=${formatNum(desPoint.invProxy)} · FR DES=${formatPct(desPoint.fillRate)}` : ""}
+      </p>
+      <p className="text-xs text-muted leading-relaxed">
+        Teori = base-stock S, λ panel yang ditawarkan, L panel. Sumbu Y = on-hand harapan (teori) atau rata-rata on-hand DES.
+        Jika S masih di bawah λL, on-hand harapan hampir nol meski FR sudah di atas nol. Sumbu X mencakup FR rendah.
+      </p>
       <div className="h-[360px] w-full">
         <ResponsiveContainer width="100%" height={360}>
-          <ComposedChart data={plotData} margin={{ top: 20, right: 20, left: 10, bottom: 24 }}>
+          <ComposedChart data={invChart.series} margin={{ top: 20, right: 20, left: 10, bottom: 24 }}>
             <CartesianGrid stroke={GRID} strokeDasharray="3 3" />
-            <XAxis dataKey="fr" type="number" domain={[70, 105]} tick={{ fill: MUTED, fontSize: 11 }} label={{ value: "Fill rate (%)", position: "insideBottom", offset: -10, fill: MUTED, fontSize: 12 }} />
-            <YAxis tick={{ fill: MUTED, fontSize: 11 }} label={{ value: "Inventory", angle: -90, position: "insideLeft", fill: MUTED, fontSize: 11 }} />
-            <Tooltip />
+            <XAxis dataKey="fr" type="number" domain={[0, 100]} ticks={[0, 20, 40, 60, 80, 100]} tickFormatter={(v) => formatNum(v, 0)} tick={{ fill: MUTED, fontSize: 11 }} label={{ value: "Fill rate (%)", position: "insideBottom", offset: -10, fill: MUTED, fontSize: 12 }} />
+            <YAxis domain={[0, yMax]} ticks={axisTicks(yMax)} tickFormatter={(v) => formatNum(v)} tick={{ fill: MUTED, fontSize: 11 }} label={{ value: "On-hand", angle: -90, position: "insideLeft", fill: MUTED, fontSize: 11 }} />
+            <Tooltip formatter={(v: number, name: string) => [formatNum(v), name === "inv" ? "On-hand" : name]} labelFormatter={(fr) => `FR ${formatNum(Number(fr))}%`} />
             <Legend verticalAlign="top" height={32} wrapperStyle={{ fontSize: 11 }} />
             <Area type="monotone" dataKey="inv" name="Kurva teori" stroke={DES_METRIC_COLORS.fr} fill="#0f766e22" strokeWidth={2.5} dot={false} isAnimationActive={false} />
-            <ReferenceDot x={Math.min(104, Math.max(70, invChart.point.fr))} y={invChart.point.inv} r={7} fill="#111" stroke="#fff" strokeWidth={2} />
+            <ReferenceDot x={Math.min(100, Math.max(0, invChart.point.fr))} y={invChart.point.inv} r={7} fill={THEORY_POINT} stroke="#fff" strokeWidth={2} />
             {desPoint.ready ? (
-              <ReferenceDot x={Math.min(104, Math.max(70, desPoint.fillRate * 100))} y={desPoint.invProxy} r={7} fill={DES_METRIC_COLORS.des} stroke="#fff" strokeWidth={2} />
+              <ReferenceDot x={Math.min(100, Math.max(0, desPoint.fillRate * 100))} y={desPoint.invProxy} r={7} fill={DES_METRIC_COLORS.des} stroke="#fff" strokeWidth={2} />
             ) : null}
           </ComposedChart>
         </ResponsiveContainer>
@@ -367,12 +384,15 @@ function OperatingConwipChart({ snap, desPoint }: { snap: CalcSnapshot; desPoint
   const { wipThCt } = snap;
   const { meta, point, series, note } = wipThCt;
   const desConwip = desPoint.ready ? desPoint.params.conwip : meta.CONWIP;
-  const zone =
-    desPoint.ready && desPoint.wip < meta.W_min * 0.85
-      ? "Di bawah W0 — sistem lapar; naikkan CONWIP."
-      : desPoint.ready && desPoint.wip > meta.W_opt * 1.25
-        ? "Jauh di atas Wopt — CONWIP longgar, CT membengkak."
-        : "Zona seimbang (W0 … Wopt).";
+  const zone = desPoint.ready
+    ? operatingZoneNote({
+        wip: desPoint.wip,
+        maxWip: desPoint.maxWip,
+        conwip: desConwip,
+        w0: meta.W_min,
+        wOpt: meta.W_opt,
+      })
+    : note;
   return (
     <div className="space-y-3">
       <p className="rounded-[var(--radius-sm)] border border-border bg-elevated/60 px-3 py-2 text-sm text-muted leading-relaxed">
@@ -409,20 +429,20 @@ function OperatingConwipChart({ snap, desPoint }: { snap: CalcSnapshot; desPoint
         <ResponsiveContainer width="100%" height={360}>
           <ComposedChart data={series} margin={{ top: 20, right: 40, left: 10, bottom: 24 }}>
             <CartesianGrid stroke={GRID} strokeDasharray="3 3" />
-            <XAxis dataKey="wip" type="number" domain={[0, meta.wipMax]} tick={{ fill: MUTED, fontSize: 11 }} label={{ value: "WIP", position: "insideBottom", offset: -10, fill: MUTED, fontSize: 12 }} />
-            <YAxis yAxisId="th" tick={{ fill: DES_METRIC_COLORS.th, fontSize: 11 }} domain={[0, "auto"]} label={{ value: "TH", angle: -90, position: "insideLeft", fill: DES_METRIC_COLORS.th, fontSize: 11 }} />
-            <YAxis yAxisId="ct" orientation="right" tick={{ fill: DES_METRIC_COLORS.ct, fontSize: 11 }} domain={[0, "auto"]} label={{ value: "CT", angle: 90, position: "insideRight", fill: DES_METRIC_COLORS.ct, fontSize: 11 }} />
-            <Tooltip />
+            <XAxis dataKey="wip" type="number" domain={[0, niceCeil(meta.wipMax, 2)]} ticks={axisTicks(niceCeil(meta.wipMax, 2))} tickFormatter={(v) => formatNum(v)} tick={{ fill: MUTED, fontSize: 11 }} label={{ value: "WIP", position: "insideBottom", offset: -10, fill: MUTED, fontSize: 12 }} />
+            <YAxis yAxisId="th" tick={{ fill: DES_METRIC_COLORS.th, fontSize: 11 }} domain={[0, "auto"]} tickFormatter={(v) => formatNum(v)} label={{ value: "TH", angle: -90, position: "insideLeft", fill: DES_METRIC_COLORS.th, fontSize: 11 }} />
+            <YAxis yAxisId="ct" orientation="right" tick={{ fill: DES_METRIC_COLORS.ct, fontSize: 11 }} domain={[0, "auto"]} tickFormatter={(v) => formatNum(v)} label={{ value: "CT", angle: 90, position: "insideRight", fill: DES_METRIC_COLORS.ct, fontSize: 11 }} />
+            <Tooltip formatter={(v: number, name: string) => [formatNum(v), name]} labelFormatter={(w) => `WIP ${formatNum(Number(w))}`} />
             <Legend verticalAlign="top" height={36} wrapperStyle={{ fontSize: 11 }} />
             <ReferenceLine yAxisId="th" x={meta.W_min} stroke="#16a34a" strokeWidth={1.5} label={{ value: "W0", position: "top", fill: "#16a34a", fontSize: 11 }} />
-            <ReferenceLine yAxisId="th" x={meta.W_opt} stroke="#ca8a04" strokeDasharray="4 3" label={{ value: "Wopt", position: "insideTopRight", fill: "#ca8a04", fontSize: 10 }} />
-            <ReferenceLine yAxisId="th" x={meta.CONWIP} stroke={DES_METRIC_COLORS.wip} strokeWidth={2} label={{ value: "CONWIP", position: "insideTopLeft", fill: DES_METRIC_COLORS.wip, fontSize: 11 }} />
-            <Line yAxisId="th" type="monotone" dataKey="thBest" name="TH batas" stroke="#93c5fd" strokeWidth={2} dot={false} isAnimationActive={false} />
-            <Line yAxisId="th" type="monotone" dataKey="thVar" name="TH aktual" stroke={DES_METRIC_COLORS.th} strokeWidth={2.5} dot={false} isAnimationActive={false} />
-            <Line yAxisId="ct" type="monotone" dataKey="ctBest" name="CT batas" stroke="#fca5a5" strokeWidth={1.75} dot={false} isAnimationActive={false} />
-            <Line yAxisId="ct" type="monotone" dataKey="ctVar" name="CT aktual" stroke={DES_METRIC_COLORS.ct} strokeWidth={2.5} strokeDasharray="7 4" dot={false} isAnimationActive={false} />
-            <ReferenceDot yAxisId="th" x={point.wip} y={point.th} r={6} fill={DES_METRIC_COLORS.th} stroke="#fff" strokeWidth={2} />
-            <ReferenceDot yAxisId="ct" x={point.wip} y={point.ct} r={6} fill={DES_METRIC_COLORS.ct} stroke="#fff" strokeWidth={2} />
+            <ReferenceLine yAxisId="th" x={meta.W_opt} stroke="#ca8a04" strokeDasharray="4 3" label={{ value: "Wopt", position: "insideTopLeft", fill: "#ca8a04", fontSize: 10 }} />
+            <ReferenceLine yAxisId="th" x={meta.CONWIP} stroke={DES_METRIC_COLORS.wip} strokeWidth={2} label={{ value: "CONWIP", position: "insideTopRight", fill: DES_METRIC_COLORS.wip, fontSize: 11 }} />
+            <Line yAxisId="th" type="monotone" dataKey="thBest" name={CURVE_SERIES.thBest.name} stroke={CURVE_SERIES.thBest.color} strokeDasharray={CURVE_SERIES.thBest.dash} strokeWidth={CURVE_SERIES.thBest.width} dot={false} isAnimationActive={false} />
+            <Line yAxisId="th" type="monotone" dataKey="thVar" name={CURVE_SERIES.thVar.name} stroke={CURVE_SERIES.thVar.color} strokeWidth={CURVE_SERIES.thVar.width} dot={false} isAnimationActive={false} />
+            <Line yAxisId="ct" type="monotone" dataKey="ctBest" name={CURVE_SERIES.ctBest.name} stroke={CURVE_SERIES.ctBest.color} strokeDasharray={CURVE_SERIES.ctBest.dash} strokeWidth={CURVE_SERIES.ctBest.width} dot={false} isAnimationActive={false} />
+            <Line yAxisId="ct" type="monotone" dataKey="ctVar" name={CURVE_SERIES.ctVar.name} stroke={CURVE_SERIES.ctVar.color} strokeWidth={CURVE_SERIES.ctVar.width} dot={false} isAnimationActive={false} />
+            <ReferenceDot yAxisId="th" x={point.wip} y={point.th} r={6} fill={THEORY_POINT} stroke="#fff" strokeWidth={2} />
+            <ReferenceDot yAxisId="ct" x={point.wip} y={point.ct} r={6} fill={THEORY_POINT} stroke="#fff" strokeWidth={2} />
             {desPoint.ready ? (
               <>
                 <ReferenceDot yAxisId="th" x={Math.min(meta.wipMax, Math.max(0, desPoint.wip))} y={desPoint.th} r={8} fill={DES_METRIC_COLORS.des} stroke="#fff" strokeWidth={2} />
@@ -440,8 +460,8 @@ function OperatingConwipChart({ snap, desPoint }: { snap: CalcSnapshot; desPoint
       ) : null}
       <p className="text-xs text-muted leading-relaxed">
         <strong className="text-fg">Control</strong>: CONWIP membatasi WIP di DES. Absolute benchmark =
-        posisi titik empiris relatif envelope teoritis (W0, Wopt, TH/CT batas). Ubah CONWIP di tuas
-        Inventory Simulasi lalu hitung ulang.
+        posisi titik empiris relatif envelope teoritis (W0, Wopt, TH/CT batas). Ubah CONWIP di
+        Simulasi lalu hitung ulang. W0 di sini adalah stasiun bottleneck DES, bukan W0=8 sistem demo.
       </p>
     </div>
   );

@@ -9,7 +9,9 @@ export function AppErrorComponent({ error }: ErrorComponentProps) {
       </span>
       <h1 className="text-lg font-semibold">Terjadi kesalahan</h1>
       <p className="max-w-md text-sm break-words text-muted">
-        {error.message || "Kesalahan tak terduga. Muat ulang halaman."}
+        {error instanceof Error && error.message
+          ? error.message
+          : "Kesalahan tak terduga. Muat ulang halaman."}
       </p>
     </main>
   );

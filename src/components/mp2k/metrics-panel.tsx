@@ -86,10 +86,12 @@ export function MetricsPanel() {
             value={des ? formatPct(des.fillRate) : "—"}
             hint="Inventory"
           />
-          <Stat label="u kolom" value={des ? formatPct(des.utilColumn) : "—"} hint="Capacity" />
-          <Stat label="u balok" value={des ? formatPct(des.utilBeam) : "—"} />
-          <Stat label="u panel" value={des ? formatPct(des.utilPanel) : "—"} />
-          <Stat label="Buffer panel" value={String(panelBuffer)} />
+          <Stat label="ū kolom" value={des ? formatPct(des.utilColumn) : "—"} hint="Capacity" />
+          <Stat label="ū balok" value={des ? formatPct(des.utilBeam) : "—"} />
+          <Stat label="ū panel" value={des ? formatPct(des.utilPanel) : "—"} />
+          <Stat label="Ī panel" value={des ? formatNum(des.avgPanelOnHand) : "—"} hint="rata-rata on-hand" />
+          <Stat label="Tunggu stok" value={des ? `${formatNum(des.avgPanelStockWait)} hari` : "—"} hint="di luar CT" />
+          <Stat label="Buffer akhir" value={String(panelBuffer)} hint="sering 0 setelah selesai" />
           <Stat label="Panel dalam perjalanan" value={String(panelInTransit)} />
           <Stat label="Stockout" value={des ? String(des.panelStockouts) : "—"} />
         </div>

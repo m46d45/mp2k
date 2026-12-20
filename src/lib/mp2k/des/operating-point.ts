@@ -30,9 +30,12 @@ export type DesOperatingPoint = {
   ctRatioBot: number;
   teBot: number;
   mBot: number;
+  thBot: number;
   V: number;
-  /** Inventory chart proxy */
+  /** Time-average panel on-hand. */
   invProxy: number;
+  maxWip: number;
+  avgPanelStockWait: number;
 };
 
 export function emptyOperatingPoint(params: DesParams): DesOperatingPoint {
@@ -53,8 +56,11 @@ export function emptyOperatingPoint(params: DesParams): DesOperatingPoint {
     ctRatioBot: 1,
     teBot: params.tePanel,
     mBot: params.mPanel,
+    thBot: 0,
     V: (params.ca * params.ca + params.ce * params.ce) / 2,
     invProxy: params.panelBufferInitial,
+    maxWip: 0,
+    avgPanelStockWait: 0,
   };
 }
 
@@ -62,7 +68,7 @@ export function buildOperatingPoint(
   params: DesParams,
   des: DesMetrics | null,
   complete: boolean,
-  panelBuffer: number,
+  panelOnHand?: number,
 ): DesOperatingPoint {
   if (!des || des.simTime <= 0 || des.completed <= 0) {
     return emptyOperatingPoint(params);
@@ -76,9 +82,9 @@ export function buildOperatingPoint(
   entries.sort((a, b) => b[1] - a[1]);
   const [bottleneck, utilBot, teBot, mBot] = entries[0];
   const V = (params.ca * params.ca + params.ce * params.ce) / 2;
-  const ctStation =
-    des.avgStationCtByResource?.[bottleneck] ?? des.avgCt;
+  const ctStation = des.avgStationCtByResource?.[bottleneck] ?? des.avgCt;
   const ctRatioBot = teBot > 1e-9 ? ctStation / teBot : 1;
+  const onHand = des.avgPanelOnHand ?? panelOnHand ?? 0;
 
   return {
     ready: true,
@@ -97,7 +103,10 @@ export function buildOperatingPoint(
     ctRatioBot: Math.min(Math.max(ctRatioBot, 0), KINGMAN_Y_MAX),
     teBot,
     mBot,
+    thBot: des.thByResource?.[bottleneck] ?? 0,
     V,
-    invProxy: Math.max(panelBuffer, des.avgWip * 0.15, 0.5),
+    invProxy: Math.max(0, onHand),
+    maxWip: des.maxWip ?? 0,
+    avgPanelStockWait: des.avgPanelStockWait ?? 0,
   };
 }

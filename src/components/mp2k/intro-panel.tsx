@@ -246,7 +246,7 @@ function SystemChip() {
         Sistem demo
       </span>
       <span className="text-muted">T0={DEMO_SYSTEM.T0}</span>
-      <span className="text-muted">rb={DEMO_SYSTEM.rb}</span>
+      <span className="text-muted">rb = m/te = {DEMO_SYSTEM.rb}</span>
       <span className="text-fg font-semibold">W0={DEMO_SYSTEM.W0}</span>
       <span className="text-muted">V={formatNum(DEMO_SYSTEM.V)}</span>
       <span className="text-fg font-semibold">Wopt≈{DEMO_SYSTEM.Wopt}</span>

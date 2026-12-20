@@ -244,6 +244,10 @@ export type OpParams = {
   leadTime: number;
   serviceLevel: number;
   conwip: number;
+  /** Base-stock S. Inventory theory uses S, not a fixed service-level target. */
+  baseStock: number;
+  /** Offered panel demand rate for the FR curve. Falls back to th when omitted. */
+  panelDemandRate: number;
 };
 
 export const DEFAULT_OPS: OpParams[] = [
@@ -261,6 +265,8 @@ export const DEFAULT_OPS: OpParams[] = [
     leadTime: 3,
     serviceLevel: 0.95,
     conwip: 0,
+    baseStock: 4,
+    panelDemandRate: 1.6,
   },
   {
     id: "beam",
@@ -276,6 +282,8 @@ export const DEFAULT_OPS: OpParams[] = [
     leadTime: 2,
     serviceLevel: 0.95,
     conwip: 0,
+    baseStock: 4,
+    panelDemandRate: 2.2,
   },
   {
     id: "panel",
@@ -291,6 +299,8 @@ export const DEFAULT_OPS: OpParams[] = [
     leadTime: 5,
     serviceLevel: 0.98,
     conwip: 0,
+    baseStock: 4,
+    panelDemandRate: 3.2,
   },
   {
     id: "stair",
@@ -306,6 +316,8 @@ export const DEFAULT_OPS: OpParams[] = [
     leadTime: 7,
     serviceLevel: 0.9,
     conwip: 0,
+    baseStock: 4,
+    panelDemandRate: 0.12,
   },
   {
     id: "system",
@@ -321,6 +333,8 @@ export const DEFAULT_OPS: OpParams[] = [
     leadTime: 6,
     serviceLevel: 0.95,
     conwip: 5,
+    baseStock: 4,
+    panelDemandRate: 3.4,
   },
 ];
 
@@ -435,11 +449,11 @@ export function buildWipThCtChart(params: {
   }
 
   const note =
-    wipOp + 0.05 < W_opt
-      ? `CONWIP/WIP di bawah W_opt (${formatNum(W_opt)}): inventory lebih ketat → biasanya CT lebih rendah; TH bisa turun jika jauh di bawah W_opt.`
-      : wipOp > CONWIP * 1.15
-        ? `WIP operasi di atas CONWIP (${formatNum(CONWIP)}): inventory longgar → CT naik (Little).`
-        : `WIP operasi dekat CONWIP / W_opt — zona kerja seimbang.`;
+    wipOp + 0.05 < W_min
+      ? `Titik teori di bawah W0 (${formatNum(W_min)}): TH belum penuh, CT dekat T0.`
+      : wipOp > W_opt * 1.25
+        ? `Titik teori di atas Wopt (${formatNum(W_opt)}): TH hampir datar, CT naik.`
+        : `Titik teori dekat zona W0 … Wopt.`;
 
   return {
     series,
@@ -458,8 +472,8 @@ export const KINGMAN_V_LEVELS = [
   { v: 0, key: "v0", label: "V=0 (tanpa var)", color: "#9ca3af" },
   { v: 0.125, key: "v125", label: "V=0,125 (var rendah)", color: "#38bdf8" },
   { v: 0.25, key: "v25", label: "V=0,25 (var sedang)", color: "#f59e0b" },
-  { v: 0.5, key: "v50", label: "V=0,5 (var tinggi)", color: "#ef4444" },
-  { v: 1.0, key: "v100", label: "V=1,0 (sangat tinggi)", color: "#8b5cf6" },
+  { v: 0.5, key: "v50", label: "V=0,5 (var sedang)", color: "#ef4444" },
+  { v: 1.0, key: "v100", label: "V=1,0 (var tinggi)", color: "#8b5cf6" },
 ] as const;
 
 /** Higher ceiling so the asymptotic rise near ū→1 is visible (was 5.5). */
@@ -539,46 +553,60 @@ export function buildKingmanChart(params: {
   };
 }
 
-/* ── Chart 3: FR (X) vs Inventory (Y) ── */
+/** Expected on-hand for continuous-review base-stock: S − λL + E[backorder]. */
+export function expectedOnHand(baseStock: number, ddlt: number, sigma: number, z: number): number {
+  const phi = Math.exp(-0.5 * z * z) / Math.sqrt(2 * Math.PI);
+  const Phi = 0.5 * (1 + erf(z / Math.SQRT2));
+  const loss = Math.max(0, phi - z * (1 - Phi));
+  const backorder = sigma * loss;
+  return Math.max(0, baseStock - ddlt + backorder);
+}
+
+/* ── Chart 3: FR (X) vs expected on-hand (Y), swept over base-stock S ── */
 
 export function buildInventoryChart(params: {
   demandRate: number;
   leadTime: number;
   demandCv: number;
-  zOp: number;
+  baseStock: number;
 }) {
   const d = Math.max(params.demandRate, 1e-9);
   const L = Math.max(params.leadTime, 1e-9);
   const cv = Math.max(params.demandCv, 0.05);
+  const sMax = Math.max(24, Math.ceil(params.baseStock + 8), Math.ceil(d * L + 8));
 
-  const series: { fr: number; inv: number; z: number }[] = [];
-  for (let i = 0; i <= 60; i++) {
-    const z = -0.8 + (4.2 * i) / 60;
-    const r = inventoryFillRate({ demandRate: d, leadTime: L, demandCv: cv, z });
+  const series: { fr: number; inv: number; s: number }[] = [];
+  for (let s = 0; s <= sMax; s++) {
+    const r = fillRateAtBaseStock({
+      demandRate: d,
+      leadTime: L,
+      demandCv: cv,
+      baseStock: s,
+    });
     series.push({
       fr: round3(r.fillRate * 100),
-      inv: round3(Math.max(r.avgInventory, 0)),
-      z: round3(z),
+      inv: round3(expectedOnHand(s, r.ddlt, r.sigmaDdlt, r.zUsed)),
+      s,
     });
   }
-  const byFr = [...series].sort((a, b) => a.fr - b.fr);
+  const byFr = [...series].sort((a, b) => a.fr - b.fr || a.s - b.s);
 
-  const op = inventoryFillRate({
+  const op = fillRateAtBaseStock({
     demandRate: d,
     leadTime: L,
     demandCv: cv,
-    z: params.zOp,
-  });
-
-  const buffers = [0.5, 1.0, 1.5, 2.0].map((z, i) => {
-    const r = inventoryFillRate({ demandRate: d, leadTime: L, demandCv: cv, z });
-    return { id: `B${i + 1}`, z, fr: r.fillRate * 100, inv: r.avgInventory };
+    baseStock: params.baseStock,
   });
 
   return {
     series: byFr,
-    point: { fr: op.fillRate * 100, inv: op.avgInventory, z: params.zOp },
-    buffers,
+    point: {
+      fr: op.fillRate * 100,
+      inv: expectedOnHand(params.baseStock, op.ddlt, op.sigmaDdlt, op.zUsed),
+      s: params.baseStock,
+      z: op.zUsed,
+    },
+    yMax: Math.max(8, ...series.map((p) => p.inv), 1),
   };
 }
 
@@ -617,23 +645,28 @@ export function runCalculation(
         : op.te * op.stations;
   const wip = littleOverride.wip !== "" ? parseFloat(littleOverride.wip) : th * ct;
 
-  const little = littlesLaw({
-    wip: solveFor === "wip" ? undefined : wip,
-    th: solveFor === "th" ? undefined : th,
-    ct: solveFor === "ct" ? undefined : ct,
-    solveFor,
-  });
+  const little =
+    littleOverride.wip !== "" && littleOverride.th !== "" && littleOverride.ct !== ""
+      ? {
+          wip,
+          th,
+          ct,
+          valid: wip > 0 && th > 0 && ct > 0,
+          note: "WIP DES ditampilkan apa adanya. TH × CT dihitung terpisah untuk menguji Little.",
+        }
+      : littlesLaw({
+          wip: solveFor === "wip" ? undefined : wip,
+          th: solveFor === "th" ? undefined : th,
+          ct: solveFor === "ct" ? undefined : ct,
+          solveFor,
+        });
 
-  const z = zFromServiceLevel(op.serviceLevel);
-  const L =
-    Number.isFinite(kingman.ct) && kingman.ct > 0
-      ? Math.max(op.leadTime, kingman.ct)
-      : op.leadTime;
-  const inv = inventoryFillRate({
-    demandRate: op.th,
-    leadTime: L,
+  const panelDemand = op.panelDemandRate > 0 ? op.panelDemandRate : op.th;
+  const inv = fillRateAtBaseStock({
+    demandRate: panelDemand,
+    leadTime: op.leadTime,
     demandCv: op.demandCv,
-    z,
+    baseStock: op.baseStock,
   });
 
   return {
@@ -660,10 +693,10 @@ export function runCalculation(
       th: op.th,
     }),
     invChart: buildInventoryChart({
-      demandRate: op.th,
-      leadTime: L,
+      demandRate: panelDemand,
+      leadTime: op.leadTime,
       demandCv: op.demandCv,
-      zOp: z,
+      baseStock: op.baseStock,
     }),
     ranAt: Date.now(),
   };

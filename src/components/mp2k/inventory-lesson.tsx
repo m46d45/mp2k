@@ -7,6 +7,7 @@ import {
   invCurve,
   invPoint,
   invFixedStockPoint,
+  INV_Y_MAX,
   DEMO_COLORS,
   type InvApply,
 } from "@/lib/mp2k/intro-lessons";
@@ -67,7 +68,7 @@ export function InventoryLesson({
   return (
     <LessonShell
       kicker="Inventory & Fill Rate"
-      question={INTRO_CURVES[2].question}
+      question={INTRO_CURVES.find((c) => c.id === "inventory")?.question ?? ""}
       ready={ready}
       formula={
         <div className="space-y-3">
@@ -94,7 +95,7 @@ export function InventoryLesson({
             </div>
           </div>
           <p className="text-xs text-muted leading-relaxed">
-            Inventory di grafik = cycle stock + stock buffer. Target FR tinggi (mis. 95%) butuh buffer lebih besar,
+            Inventory di grafik = base-stock S. Target FR tinggi (mis. 95%) butuh S lebih besar,
             tapi dengan diminishing returns. Ketiga jenis buffer saling bisa ditukar menghadapi variability yang sama.
           </p>
         </div>
@@ -130,23 +131,29 @@ export function InventoryLesson({
             <XAxis
               dataKey="fr"
               type="number"
-              domain={[50, 100]}
+              domain={[0, 100]}
+              ticks={[0, 20, 40, 60, 80, 100]}
               tick={{ fill: MUTED, fontSize: 11 }}
               label={{ value: "Fill Rate %", position: "insideBottom", offset: -8, fill: MUTED, fontSize: 12 }}
             />
             <YAxis
               dataKey="inv"
               type="number"
+              domain={[0, INV_Y_MAX]}
+              ticks={[0, 7, 14, 21, 28]}
               tick={{ fill: MUTED, fontSize: 11 }}
-              label={{ value: "Inventory", angle: -90, position: "insideLeft", fill: MUTED, fontSize: 11 }}
+              label={{ value: "S", angle: -90, position: "insideLeft", fill: MUTED, fontSize: 11 }}
             />
-            <Tooltip formatter={(v: number, name: string) => [formatNum(v), name === "inv" ? "Inv" : "FR%"]} />
+            <Tooltip
+              formatter={(v: number, name: string) => [formatNum(v), name === "Inv" || name === "inv" ? "S" : "FR %"]}
+              labelFormatter={(fr) => `FR ${formatNum(Number(fr))}%`}
+            />
             <Line type="monotone" dataKey="inv" name="Inv" stroke="#2563eb" strokeWidth={2.25} dot={false} isAnimationActive={false} />
             {showBase ? (
               <ReferenceDot x={basePt.fr} y={basePt.inv} r={6} fill={DEMO_COLORS.baseFill} stroke={ORANGE} strokeWidth={2} />
             ) : null}
             <ReferenceDot
-              x={Math.min(100, Math.max(50, pt.fr))}
+              x={Math.min(100, Math.max(0, pt.fr))}
               y={Math.max(0, pt.inv)}
               r={7}
               fill={ORANGE}
@@ -157,7 +164,7 @@ export function InventoryLesson({
         </ResponsiveContainer>
       </div>
       <p className="text-xs text-muted">
-        X = Fill Rate, Y = Inventory. Titik <strong style={{ color: ORANGE }}>oranye</strong> = operating.
+        X = Fill Rate, Y = base-stock S. Sumbu Y dikunci 0–{INV_Y_MAX}. Titik <strong style={{ color: ORANGE }}>oranye</strong> = operating.
       </p>
     </LessonShell>
   );

@@ -157,7 +157,7 @@ export function DesOperatingStrip({
             </li>
             <li>
               <strong className="text-fg">Inventory / Fill rate</strong> membandingkan FR empiris
-              panel dengan kurva base-stock ideal (lead time L, CV demand, service level). Stockout
+              panel dengan kurva base-stock S (lead time L, CV demand, λ yang ditawarkan). Stockout
               di DES = gejala buffer atau L terlalu ketat relatif terhadap variability. Titik oranye
               di kurva FR vs inventory = posisi DES; geser buffer/L di Simulasi lalu Run ulang untuk
               melihat pergeseran.

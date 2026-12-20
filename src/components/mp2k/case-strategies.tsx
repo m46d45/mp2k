@@ -300,8 +300,8 @@ export function CaseStrategies() {
             ranking tunggal.
           </li>
           <li>
-            Memilih strategi = memilih <strong className="text-fg">produk + proses</strong> (tuas 1–2).
-            Capacity · Inventory · Variability (tuas 3–5) diuji di Simulasi pada framing Hibrid.
+            Memilih strategi = memilih <strong className="text-fg">produk + proses</strong> (pengungkit 1–2).
+            Capacity · Inventory · Variability (pengungkit 3–5) diuji di Simulasi pada framing Hibrid.
           </li>
           <li>
             Tidak ada strategi universal terbaik: tergantung target owner (cost vs schedule) dan

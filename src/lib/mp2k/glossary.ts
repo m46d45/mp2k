@@ -4,7 +4,7 @@ export type GlossaryEntry = {
   term: string;
   unit?: string;
   def: string;
-  group: "metrik" | "tuas" | "hukum" | "moda" | "lain";
+  group: "metrik" | "pengungkit" | "hukum" | "moda" | "lain";
 };
 
 export const GLOSSARY: GlossaryEntry[] = [
@@ -42,43 +42,43 @@ export const GLOSSARY: GlossaryEntry[] = [
     term: "te",
     unit: "hari",
     def: "Waktu proses efektif rata-rata per job di satu resource.",
-    group: "tuas",
+    group: "pengungkit",
   },
   {
     term: "m",
     unit: "unit",
     def: "Jumlah resource paralel (kru / bay / slot alat).",
-    group: "tuas",
+    group: "pengungkit",
   },
   {
     term: "c_a",
     unit: "CV",
     def: "Koefisien variasi kedatangan / aliran antar job.",
-    group: "tuas",
+    group: "pengungkit",
   },
   {
     term: "c_e",
     unit: "CV",
     def: "Koefisien variasi waktu proses.",
-    group: "tuas",
+    group: "pengungkit",
   },
   {
     term: "V",
     unit: "—",
     def: "Indeks variabilitas gabungan V = (c_a² + c_e²) / 2 pada model Kingman.",
-    group: "tuas",
+    group: "pengungkit",
   },
   {
     term: "CONWIP",
     unit: "job",
-    def: "Constant WIP — batas atas pekerjaan aktif di sistem. Ini mekanisme Control, bukan tuas Inventory.",
-    group: "tuas",
+    def: "Constant WIP — batas atas pekerjaan aktif di sistem. Ini mekanisme Control, bukan pengungkit Inventory.",
+    group: "pengungkit",
   },
   {
     term: "L",
     unit: "hari",
     def: "Lead time pasokan panel (far supply) hingga tiba di staging.",
-    group: "tuas",
+    group: "pengungkit",
   },
   {
     term: "rb",
@@ -108,7 +108,7 @@ export const GLOSSARY: GlossaryEntry[] = [
     term: "S",
     unit: "panel",
     def: "Base-stock — level pesan-sampai. Di DES, S = buffer awal panel.",
-    group: "tuas",
+    group: "pengungkit",
   },
   {
     term: "Ī",
@@ -152,6 +152,12 @@ export const GLOSSARY: GlossaryEntry[] = [
     group: "lain",
   },
   {
+    term: "C_total",
+    unit: "Rp jt",
+    def: "Total Production Cost = biaya kapasitas + biaya inventori + biaya waktu. Tarif adalah asumsi model yang dapat diubah.",
+    group: "metrik",
+  },
+  {
     term: "DES",
     def: "Discrete event simulation — simulasi event (start/end/arrive) berurutan waktu.",
     group: "lain",
@@ -165,7 +171,7 @@ export const GLOSSARY: GlossaryEntry[] = [
 
 export const GLOSSARY_GROUPS: { id: GlossaryEntry["group"]; label: string }[] = [
   { id: "metrik", label: "Metrik" },
-  { id: "tuas", label: "Parameter tuas" },
+  { id: "pengungkit", label: "Parameter pengungkit" },
   { id: "hukum", label: "Hukum" },
   { id: "moda", label: "Moda produksi" },
   { id: "lain", label: "Lainnya" },

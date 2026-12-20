@@ -57,7 +57,7 @@ export function LeversPanel() {
   return (
     <div className="space-y-4">
       <div>
-        <h2 className="text-lg font-semibold tracking-tight">Lima tuas PPM</h2>
+        <h2 className="text-lg font-semibold tracking-tight">Lima pengungkit PPM</h2>
         <p className="mt-1 max-w-2xl text-sm text-muted leading-relaxed">
           Project Production Management mengatur sistem lewat lima lever Production System Optimization.
           Toggle di bawah memengaruhi perilaku simulasi multi-moda.
@@ -136,7 +136,7 @@ export function LeversPanel() {
           className="text-sm text-muted underline-offset-2 hover:text-fg hover:underline"
           onClick={() => setActiveLever(null)}
         >
-          Tampilkan semua tuas
+          Tampilkan semua pengungkit
         </button>
       )}
     </div>

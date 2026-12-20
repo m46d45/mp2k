@@ -17,7 +17,7 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "verify:des": "node scripts/verify-des-presets.mjs",
-    "test": "node scripts/test-des-metrics.mjs && node scripts/test-analytics.mjs"
+    "test": "node scripts/test-des-metrics.mjs && node scripts/test-analytics.mjs && node scripts/test-cost.mjs"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.5.3",

@@ -57,7 +57,7 @@ export const DES_PRESETS: DesPreset[] = [
     short: "Hanya buffer S diketatkan",
     lever: "inventory",
     question: "Hanya buffer awal S diturunkan (4 → 1). Apa yang terjadi pada FR, T, dan rata-rata stok? Apakah CT sistem ikut anjlok?",
-    hint: "Satu tuas Inventory: S saja. CONWIP, L, kapasitas, dan variability tetap seperti Dasar. Tunggu stok ada di luar garis, jadi CT hampir diam; dampaknya terlihat di FR, T, dan rata-rata on-hand.",
+    hint: "Satu pengungkit Inventory: S saja. CONWIP, L, kapasitas, dan variability tetap seperti Dasar. Tunggu stok ada di luar garis, jadi CT hampir diam; dampaknya terlihat di FR, T, dan rata-rata on-hand.",
     params: {
       ...DEFAULT_DES_PARAMS,
       panelBufferInitial: 1,

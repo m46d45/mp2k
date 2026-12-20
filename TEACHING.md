@@ -17,6 +17,7 @@ Mahasiswa **tidak perlu akun**. Semua progres Pengenalan & lembar kerja tersimpa
 | Simulasi · Variability tinggi | `/?door=lab&step=sim&preset=var_tinggi` |
 | Simulasi · CONWIP ketat | `/?door=lab&step=sim&preset=conwip_ketat` |
 | Analitik | `/?door=lab&step=analytics` |
+| Analitik · biaya | `/?door=lab&step=analytics` (panel biaya di bawah kurva) |
 | Lembar kerja | `/?step=worksheet` |
 | Manual | `/?step=manual` |
 
@@ -75,6 +76,8 @@ Angka di bawah adalah **rentang seed 42** setelah precedence, preset Control, da
 1. Mahasiswa buka **Lembar kerja**, isi nama/kelompok + catatan per preset + 5–7 kalimat Δ.
 2. **Salin jawaban** → tempel ke LMS / email.
 3. Opsional: di Simulasi, **Ekspor CSV/JSON** setelah tiap Run all.
+4. Untuk sesi uji bersama Pak Budi dan bahan paper ICCEPM 2027: simpan beberapa skenario ke **tabel perbandingan** (satu seed atau rata-rata multi-seed), lalu **Ekspor CSV horizontal** (satu baris per skenario). Tabel tidak hilang saat pengungkit diubah.
+5. Tarif biaya dalam **Rp jt** adalah ASUMSI. Mahasiswa dapat mengubahnya dan mereset ke nilai bawaan. Biaya keterlambatan memakai durasi T, default T_target = 35 hari.
 
 Label cohort di halaman Statistik hanya di perangkat dosen (catatan lokal), tidak mengubah DB.
 

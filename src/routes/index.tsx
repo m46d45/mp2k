@@ -13,6 +13,7 @@ import { StatsPanel, StatsTracker, StatsStrip } from "@/components/mp2k/stats-pa
 import { IntroPanel } from "@/components/mp2k/intro-panel";
 import { WorksheetPanel } from "@/components/mp2k/worksheet-panel";
 import { LabExportBar } from "@/components/mp2k/lab-export";
+import { CostLabPanel } from "@/components/mp2k/cost-lab-panel";
 import { Mp2kLogo } from "@/components/mp2k/logo";
 import { cn } from "@/lib/utils";
 import {
@@ -39,8 +40,8 @@ const STEPS: {
   icon: typeof BookOpen;
 }[] = [
   { id: "case", n: "1", label: "Kasus", short: "Desain produk & proses", icon: BookOpen },
-  { id: "sim", n: "2", label: "Simulasi", short: "DES · 3 tuas", icon: Box },
-  { id: "analytics", n: "3", label: "Analitik", short: "Kurva + CONWIP", icon: Calculator },
+  { id: "sim", n: "2", label: "Simulasi", short: "DES · 3 pengungkit", icon: Box },
+  { id: "analytics", n: "3", label: "Analitik", short: "Kurva + biaya", icon: Calculator },
 ];
 
 function goTop() {
@@ -356,7 +357,7 @@ function SimStep({ onNext }: { onNext: () => void }) {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="max-w-2xl">
           <p className="text-xs font-medium uppercase tracking-wider text-faint">Langkah 2 · Simulasi DES</p>
-          <h2 className="mt-1 text-xl font-semibold tracking-tight">Simulasi DES · tiga tuas produksi</h2>
+          <h2 className="mt-1 text-xl font-semibold tracking-tight">Simulasi DES · tiga pengungkit produksi</h2>
           <p className="mt-2 text-sm text-muted leading-relaxed">
             Product design dan Process design sudah ditetapkan. Ubah{" "}
             <strong className="text-fg">Capacity</strong>,{" "}
@@ -376,6 +377,7 @@ function SimStep({ onNext }: { onNext: () => void }) {
       </div>
 
       <LabExportBar />
+      <CostLabPanel compact />
 
       <div className="grid gap-6 lg:grid-cols-[1.05fr_0.95fr]">
         <section className="space-y-4">
@@ -416,6 +418,7 @@ function AnalyticsStep({ onOpenIntro }: { onOpenIntro: () => void }) {
           <p className="mt-2 text-sm text-muted leading-relaxed">
             Setelah Run DES, parameter diisi otomatis dari hasil simulasi. Empat tampilan: Little,
             Kingman, Inventory/FR, dan <strong className="text-fg">Kurva gabungan & CONWIP</strong>.
+            Di bawahnya ada pemodelan Total Production Cost, sapuan trade-off, dan tabel perbandingan.
           </p>
         </div>
         <button
@@ -428,6 +431,7 @@ function AnalyticsStep({ onOpenIntro }: { onOpenIntro: () => void }) {
       </div>
       <GlossaryPanel />
       <OpsPanel />
+      <CostLabPanel />
     </div>
   );
 }

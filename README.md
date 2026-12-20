@@ -8,7 +8,7 @@ Pengelolaan produksi proyek konstruksi multi-moda (**PPM**) dan sains operasi. A
 |--------|--------|
 | **0. Pengenalan** | 4 verbs · 5 levers · buffer · Little · Kingman · CT vs WIP · Inventory/FR · Control |
 | **1. Kasus** | Product & process design (sudah ditetapkan) |
-| **2. Simulasi** | DES pada 3 tuas: Capacity · Variability · Inventory |
+| **2. Simulasi** | DES pada 3 pengungkit: Capacity · Variability · Inventory |
 | **3. Analitik** | Kurva + marker DES · Kurva gabungan & CONWIP |
 
 Konsep diilhami **Project Production Institute (PPI)** dan Factory Physics (Little, Kingman/VUT, base-stock inventory).
@@ -21,7 +21,7 @@ Di MP2K dikerjakan:
 
 1. Membandingkan **CPM / bar chart** dengan **PPM** (aliran, antrian, stok).
 2. Mengenali **tiga moda produksi** dalam satu sistem: manual (M), near-site (N), far-supply (F).
-3. Mengoperasikan **tiga tuas** Capacity, Variability, Inventory lewat DES.
+3. Mengoperasikan **tiga pengungkit** Capacity, Variability, Inventory lewat DES.
 4. Membaca **tiga kurva PPI** (CT vs ū / Kingman, TH vs WIP, **CT vs WIP**), **Little’s Law**, **fill rate vs inventory**, dan **Control/CONWIP**, serta membandingkan empiris DES dengan prediksi teori.
 5. Menjelaskan mengapa angka DES dan teori bisa berbeda (multi-moda, urutan tangga, fase awal run, buffer diskrit).
 
@@ -46,7 +46,7 @@ Di MP2K dikerjakan:
 
 Urutan workface harus **match**: kolom → balok (bertumpu minimal dua kolom) → panel (bertumpu pada balok). Tangga Z6 menunggu kolom C3 + balok terkait selesai.
 
-### Lima tuas PPM
+### Lima pengungkit PPM
 
 - **Product design** & **Process design** → sudah ditetapkan di langkah Kasus (tidak diubah di DES).
 - **Capacity**, **Variability**, **Inventory** → yang disimulasikan dan dianalisis.
@@ -73,7 +73,7 @@ Modul teori interaktif (satu sistem demo: T0=4, rb=2, W0=8, V=0,5, Wopt≈14):
 
 ### Langkah 2 — Simulasi (DES)
 
-1. Pilih **preset eksperimen** (atau atur tuas manual) — enam skenario:
+1. Pilih **preset eksperimen** (atau atur pengungkit manual) — enam skenario:
    - **Dasar** — kondisi referensi seimbang.
    - **Variability tinggi** — ca/ce besar → antrian & CT naik.
    - **Inventory ketat** — hanya buffer S diketatkan → FR turun, T memanjang; CT sistem hampir diam karena tunggu stok di luar garis.
@@ -97,6 +97,7 @@ Modul teori interaktif (satu sistem demo: T0=4, rb=2, W0=8, V=0,5, Wopt≈14):
 2. Setelah Run selesai, parameter Analitik **otomatis diisi** dari DES (tombol **Isi dari DES** tetap ada untuk ulang manual).
 3. Empat grafik: Little, Kingman multi-V, Inventory/FR, Kurva gabungan & CONWIP — marker **oranye = DES**.
 4. Diskusikan selisih marker oranye vs prediksi teori.
+5. **Total Production Cost** (Rp jt, tarif ASUMSI yang dapat diubah): pemecahan Kapasitas + Inventori + Waktu, kurva trade-off berbentuk U dengan sapuan multi-seed, tabel perbandingan, dan ekspor CSV horizontal.
 
 ### Lembar kerja & kelas
 
@@ -173,6 +174,7 @@ npm install
 npm run dev      # http://localhost:8080
 npm run typecheck
 npm run verify:des   # regresi angka preset (seed 42)
+npm test             # metrik DES, analitik, dan rumus biaya
 npm run build
 ```
 

@@ -76,7 +76,7 @@ export function ManualPanel({ onBack, backLabel = "Kembali" }: { onBack: () => v
                 Mengenali tiga moda produksi: manual (M), near-site (N), far-supply (F).
               </li>
               <li>
-                Mengoperasikan tuas PPM — Capacity · Inventory · Variability — lewat DES, dengan
+                Mengoperasikan pengungkit PPM — Capacity · Inventory · Variability — lewat DES, dengan
                 Product & Process design sudah ditetapkan di Kasus.
               </li>
               <li>
@@ -111,7 +111,7 @@ export function ManualPanel({ onBack, backLabel = "Kembali" }: { onBack: () => v
             <p>
               <strong className="text-fg">Penerapan di kasus Gedung.</strong> Tiga langkah:{" "}
               <strong className="text-fg">Kasus</strong> (desain) → <strong className="text-fg">Simulasi</strong>{" "}
-              (DES, 3 tuas) → <strong className="text-fg">Analitik</strong> (empat sub-tab kurva +
+              (DES, 3 pengungkit) → <strong className="text-fg">Analitik</strong> (empat sub-tab kurva +
               marker DES). Manual tetap di header/footer, bukan di bar langkah kasus.
             </p>
             <p className="rounded-[var(--radius-sm)] border border-border bg-elevated px-3 py-2 text-xs font-mono text-fg">
@@ -162,10 +162,10 @@ export function ManualPanel({ onBack, backLabel = "Kembali" }: { onBack: () => v
               </p>
             </div>
             <div className="rounded-[var(--radius-sm)] border border-border bg-elevated px-3 py-2.5 text-xs space-y-1.5">
-              <p className="font-medium text-fg">Lima tuas PPM (urutan didaktik)</p>
+              <p className="font-medium text-fg">Lima pengungkit PPM (urutan didaktik)</p>
               <p>
                 Product design → Process design → Capacity → Inventory → Variability. Ketiga kurva +
-                operating curve membantu menilai dampak tuas. Buffer: capacity (ū di bawah 100%),
+                operating curve membantu menilai dampak pengungkit. Buffer: capacity (ū di bawah 100%),
                 time, dan stock — ketiganya muncul di kurva.
               </p>
             </div>
@@ -348,6 +348,10 @@ export function ManualPanel({ onBack, backLabel = "Kembali" }: { onBack: () => v
                   Bandingkan WIP bebas vs CONWIP ketat.
                 </li>
                 <li>Buka Glosarium jika istilah belum familiar</li>
+                <li>
+                  Simpan skenario ke tabel perbandingan (satu seed atau rata-rata multi-seed).
+                  Tarif biaya dalam Rp jt adalah ASUMSI dan dapat diubah di Analitik.
+                </li>
               </ol>
               <div className="mt-3 space-y-1.5 rounded-[var(--radius-sm)] border border-border bg-elevated px-3 py-2.5 text-xs">
                 <p className="font-medium text-fg">Cara membaca Δ</p>
@@ -389,6 +393,10 @@ export function ManualPanel({ onBack, backLabel = "Kembali" }: { onBack: () => v
                 </li>
               </ul>
               <p className="mt-2">Diskusikan selisih marker vs prediksi teori dan zona CONWIP.</p>
+              <p className="mt-2">
+                Di bawah kurva: Total Production Cost dalam Rp jt (Kapasitas + Inventori + Waktu),
+                kurva trade-off sapuan multi-seed, dan ekspor CSV horizontal untuk sesi uji.
+              </p>
             </div>
           </CardContent>
         </Card>

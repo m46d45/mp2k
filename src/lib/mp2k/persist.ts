@@ -6,6 +6,9 @@ const INTRO_KEY = "mp2k.intro.done.v1";
 const CASE_MODE_KEY = "mp2k.case.mode.v1";
 const WORKSHEET_KEY = "mp2k.worksheet.v1";
 const COHORT_KEY = "mp2k.cohort.label.v1";
+const COST_RATES_KEY = "mp2k.cost.rates.v1";
+const COMPARE_RUNS_KEY = "mp2k.compare.runs.v1";
+const COST_SWEEP_KEY = "mp2k.cost.sweep.v1";
 
 export type IntroDone = Record<IntroCurve, string[]>;
 
@@ -134,3 +137,29 @@ export function saveCohortLabel(label: string) {
     /* ignore */
   }
 }
+
+export function loadJson<T>(key: string): T | null {
+  if (!canUseStorage()) return null;
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return null;
+    return JSON.parse(raw) as T;
+  } catch {
+    return null;
+  }
+}
+
+export function saveJson(key: string, value: unknown) {
+  if (!canUseStorage()) return;
+  try {
+    window.localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    /* quota / private mode */
+  }
+}
+
+export const COST_STORAGE = {
+  rates: COST_RATES_KEY,
+  runs: COMPARE_RUNS_KEY,
+  sweep: COST_SWEEP_KEY,
+} as const;
